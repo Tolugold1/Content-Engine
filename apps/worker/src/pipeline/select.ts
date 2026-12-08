@@ -1,5 +1,17 @@
 import type { TriagedStory } from "@content-engine/ai";
-import { domainOf, type EventPayloads, type RawItem } from "@content-engine/core";
+import { domainOf, isScanDue, SCHEDULE, type CostSettings, type EventPayloads, type RawItem } from "@content-engine/core";
+
+/**
+ * The scout wakes every hour; this decides whether to scan. "Scan now" always
+ * runs. Scheduled runs respect Pause and the scan hours from Settings, and a
+ * skipped run makes no paid calls.
+ */
+export function scanDecision(trigger: "schedule" | "manual", costs: CostSettings, now: Date): { scan: boolean; reason: string } {
+  if (trigger === "manual") return { scan: true, reason: "Requested from the dashboard" };
+  if (costs.paused) return { scan: false, reason: "Paused in Settings" };
+  if (!isScanDue(costs.scan, now, SCHEDULE.timezone)) return { scan: false, reason: "Not a scan hour in Settings" };
+  return { scan: true, reason: "Scheduled scan" };
+}
 
 /** Picks the stories worth a draft: new, above the score threshold, within today's remaining quota. */
 export function selectStories(stories: TriagedStory[], remaining: number, minScore: number): TriagedStory[] {

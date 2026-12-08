@@ -7,7 +7,7 @@ import { renderStillFile, renderVideoFile } from "@content-engine/video";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { aiContext, recordUsage, renderOptions, repo } from "../context";
+import { activeCosts, aiContext, recordUsage, renderOptions, repo } from "../context";
 import { buildVideoProps, toNewDraft } from "../pipeline/draft";
 
 /**
@@ -36,6 +36,7 @@ export const produceDraft = inngest.createFunction(
   },
   async ({ event, step }) => {
     const story = event.data;
+    const costs = await step.run("load-settings", () => activeCosts());
 
     const trend = await step.run("save-trend", () =>
       repo().saveTrend(
@@ -45,13 +46,13 @@ export const produceDraft = inngest.createFunction(
     );
 
     const reactions = await step.run("pull-reactions", async () => {
-      const result = await searchReactions(story.searchQuery);
+      const result = await searchReactions(story.searchQuery, costs.xReactionsPerStory);
       await recordUsage(trend.id, result.usage);
       return result.reactions;
     });
 
     const analysis = await step.run("analyse-reactions", async () => {
-      const result = await analyseReactions(aiContext(trend.id), story, reactions);
+      const result = await analyseReactions(aiContext(trend.id, costs), story, reactions);
       await repo().updateTrend(trend.id, {
         mood: result.mood,
         reactionSummary: result.reactionSummary,
@@ -62,7 +63,7 @@ export const produceDraft = inngest.createFunction(
     });
 
     const evidence = await step.run("research", async () => {
-      const research = await researchStory(aiContext(trend.id), story);
+      const research = await researchStory(aiContext(trend.id, costs), story);
       await repo().addEvidence(trend.id, research.evidence);
       return repo().listEvidence(trend.id);
     });
@@ -80,13 +81,13 @@ export const produceDraft = inngest.createFunction(
       evidence,
     };
 
-    let script = await step.run("write-script", () => writeScript(aiContext(trend.id), dossier));
-    let check = await step.run("check-claims", () => checkClaims(aiContext(trend.id), script, evidence));
+    let script = await step.run("write-script", () => writeScript(aiContext(trend.id, costs), dossier));
+    let check = await step.run("check-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     if (!check.passed) {
       const previous = script;
       const issues = check.issues;
-      script = await step.run("revise-script", () => writeScript(aiContext(trend.id), dossier, { previous, issues }));
-      check = await step.run("recheck-claims", () => checkClaims(aiContext(trend.id), script, evidence));
+      script = await step.run("revise-script", () => writeScript(aiContext(trend.id, costs), dossier, { previous, issues }));
+      check = await step.run("recheck-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     }
 
     const at = new Date().toISOString();

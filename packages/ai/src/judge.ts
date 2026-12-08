@@ -1,7 +1,6 @@
 import { claimStatusFromEvidence, JudgeVerdict, type ClaimStatus, type Evidence } from "@content-engine/core";
 import { z } from "zod";
-import { MODELS } from "./client";
-import { runStructured, type AiContext } from "./run";
+import { modelsFor, runStructured, type AiContext } from "./run";
 import type { Script } from "./writer";
 
 export const JUDGE_PROMPT_VERSION = "judge-v1";
@@ -53,7 +52,7 @@ export async function checkClaims(ctx: AiContext, script: Script, evidence: Evid
 
   const result = await runStructured(ctx, {
     stage: "claim_check",
-    model: MODELS.judge,
+    model: modelsFor(ctx).judge,
     promptVersion: JUDGE_PROMPT_VERSION,
     effort: "high",
     system: SYSTEM,

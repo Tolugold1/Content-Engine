@@ -78,3 +78,29 @@ describe("dedupe", () => {
     expect(items).toHaveLength(2);
   });
 });
+
+describe("collectTrends", () => {
+  const adapter = (key: "xTrends" | "googleTrends", configured: boolean, fail = false) => ({
+    key,
+    name: key,
+    configured: () => configured,
+    fetch: async () => {
+      if (fail) throw new Error("boom");
+      return { items: [{ source: key, kind: "trend" as const, title: `${key} item` }] };
+    },
+  });
+  const allOn = { xTrends: true, googleTrends: true, youtube: true, newsFeeds: true, fixtures: true };
+
+  it("skips sources switched off in Settings or missing a key, and reports failures without stopping", async () => {
+    const { collectTrends } = await import("./index");
+    const off = await collectTrends({ ...allOn, xTrends: false }, [adapter("xTrends", true), adapter("googleTrends", true)]);
+    expect(off.items.map((item) => item.title)).toEqual(["googleTrends item"]);
+    expect(off.health[0]).toMatchObject({ ok: true, note: "Off in Settings (skipped)" });
+
+    const missing = await collectTrends(allOn, [adapter("xTrends", false), adapter("googleTrends", true, true)]);
+    expect(missing.health).toEqual([
+      { name: "xTrends", ok: true, note: "Not configured (skipped)" },
+      { name: "googleTrends", ok: false, note: "boom" },
+    ]);
+  });
+});

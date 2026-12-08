@@ -93,28 +93,61 @@ describe("time and money", () => {
   });
 });
 
-describe("cost profiles", () => {
+describe("cost settings", () => {
   it("picks lean only when asked, in any case", async () => {
-    const { resolveCostProfile } = await import("./settings");
+    const { resolveCostProfile } = await import("./costs");
     expect(resolveCostProfile(" LEAN ")).toBe("lean");
     expect(resolveCostProfile(undefined)).toBe("standard");
     expect(resolveCostProfile("cheap")).toBe("standard");
   });
 
-  it("builds the scan schedule and counts scans per day", async () => {
-    const { COST_PROFILES, scanCron, scansPerDay } = await import("./settings");
-    expect(scanCron(COST_PROFILES.standard.scan, "Africa/Lagos")).toBe("TZ=Africa/Lagos 5 7-23 * * *");
-    expect(scanCron(COST_PROFILES.lean.scan, "Africa/Lagos")).toBe("TZ=Africa/Lagos 5 7-22/3 * * *");
-    expect(scansPerDay(COST_PROFILES.standard.scan)).toBe(17);
-    expect(scansPerDay(COST_PROFILES.lean.scan)).toBe(6);
-    expect(() => scanCron({ firstHour: 20, lastHour: 8, everyHours: 1 })).toThrow();
+  it("validates both presets and refuses impossible values", async () => {
+    const { COST_PROFILES, CostSettingsSchema } = await import("./costs");
+    for (const preset of Object.values(COST_PROFILES)) expect(CostSettingsSchema.safeParse(preset).success).toBe(true);
+    const bad = { ...COST_PROFILES.lean, scan: { firstHour: 20, lastHour: 8, everyHours: 1 } };
+    expect(CostSettingsSchema.safeParse(bad).success).toBe(false);
+    expect(CostSettingsSchema.safeParse({ ...COST_PROFILES.lean, videosPerDay: 50 }).success).toBe(false);
+    expect(CostSettingsSchema.safeParse({ ...COST_PROFILES.lean, models: { ...COST_PROFILES.lean.models, writer: "gpt-x" } }).success).toBe(
+      false,
+    );
   });
 
-  it("only uses models the cost tracker knows the price of", async () => {
-    const { COST_PROFILES } = await import("./settings");
+  it("knows which preset settings match", async () => {
+    const { COST_PROFILES, matchProfile } = await import("./costs");
+    expect(matchProfile(structuredClone(COST_PROFILES.lean))).toBe("lean");
+    expect(matchProfile({ ...COST_PROFILES.lean, videosPerDay: 2 })).toBe("custom");
+    expect(matchProfile({ ...COST_PROFILES.standard, paused: true })).toBe("standard");
+  });
+
+  it("runs scans only in the chosen hours", async () => {
+    const { isScanDue, scansPerDay } = await import("./costs");
+    const scan = { firstHour: 7, lastHour: 22, everyHours: 3 };
+    // Lagos is UTC+1: 09:05 UTC is 10:05 local (due), 10:05 UTC is 11:05 local (not due).
+    expect(isScanDue(scan, new Date("2026-12-08T09:05:00Z"), "Africa/Lagos")).toBe(true);
+    expect(isScanDue(scan, new Date("2026-12-08T10:05:00Z"), "Africa/Lagos")).toBe(false);
+    expect(isScanDue(scan, new Date("2026-12-08T03:05:00Z"), "Africa/Lagos")).toBe(false);
+    expect(scansPerDay(scan)).toBe(6);
+    expect(scansPerDay({ firstHour: 7, lastHour: 23, everyHours: 1 })).toBe(17);
+  });
+
+  it("estimates the monthly bill per preset", async () => {
+    const { COST_PROFILES, estimateMonthlyCost } = await import("./costs");
+    const standard = estimateMonthlyCost(COST_PROFILES.standard);
+    const lean = estimateMonthlyCost(COST_PROFILES.lean);
+    expect(standard.total[0]).toBeGreaterThan(70);
+    expect(standard.total[1]).toBeLessThan(95);
+    expect(standard.voice.plan).toBe("Creator");
+    expect(lean.total[0]).toBeGreaterThan(18);
+    expect(lean.total[1]).toBeLessThan(30);
+    expect(lean.voice.plan).toBe("Starter");
+    const paused = estimateMonthlyCost({ ...COST_PROFILES.lean, paused: true });
+    expect(paused.claude + paused.x + paused.voice.usd).toBe(0);
+    expect(estimateMonthlyCost(COST_PROFILES.lean, { xConfigured: false }).x).toBe(0);
+  });
+
+  it("only offers models the cost tracker can price", async () => {
+    const { CLAUDE_MODELS } = await import("./costs");
     const { MODEL_PRICES } = await import("./pricing");
-    for (const profile of Object.values(COST_PROFILES)) {
-      for (const model of Object.values(profile.models)) expect(MODEL_PRICES).toHaveProperty(model);
-    }
+    for (const model of CLAUDE_MODELS) expect(MODEL_PRICES).toHaveProperty(model);
   });
 });

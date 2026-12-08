@@ -1,7 +1,6 @@
 import { Mood, Tone, type Reaction } from "@content-engine/core";
 import { z } from "zod";
-import { MODELS } from "./client";
-import { runStructured, type AiContext } from "./run";
+import { modelsFor, runStructured, type AiContext } from "./run";
 
 export const REACTIONS_PROMPT_VERSION = "reactions-v1";
 
@@ -36,7 +35,7 @@ export async function analyseReactions(ctx: AiContext, story: StoryBrief, reacti
     : "(no reactions available; infer cautiously from the story)";
   const result = await runStructured(ctx, {
     stage: "reactions",
-    model: MODELS.triage,
+    model: modelsFor(ctx).triage,
     promptVersion: REACTIONS_PROMPT_VERSION,
     effort: "low",
     system: SYSTEM,

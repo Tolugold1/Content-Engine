@@ -40,37 +40,36 @@ Where the numbers come from:
 | Remotion                  | Free for individuals and companies of up to 3 people                           | Company grows past 3                             |
 | Google Trends, news feeds | No account needed                                                              | —                                                |
 
-## Switching between standard and lean
+## Controlling costs from the dashboard
 
-Set one line in `.env` and restart:
+Open **Settings** in the dashboard (`/settings`). Pick **Standard** or **Lean**, then fine-tune anything you like; the
+panel beside the form estimates the monthly bill as you change things. Press **Save settings**. The worker reads the
+settings at the start of every run, so the next scan uses them: no restart, no redeploy.
 
-```bash
-COST_PROFILE=lean        # or: standard (the default)
-```
-
-- Local: stop and restart `pnpm dev:worker` and `pnpm dev`.
-- Docker: `docker compose up -d --force-recreate web worker`.
-
-Check which profile is running: the Insights page shows it under the title, and `GET /api/health` (dashboard) and
-`GET /health` (worker) return `costProfile` with a one-line summary. The worker also logs it on start.
+- **Pause the engine** stops scheduled scans, so nothing is spent until you turn it back on. **Scan now** on the Studio
+  page still works while paused.
+- The settings are stored in the `app_settings` table (migration `20261208000000_app_settings.sql`).
+- Until you save for the first time, the app uses the preset named by `COST_PROFILE` in `.env` (`standard` by default).
+- The same settings are available to scripts through `GET /api/settings` and `PUT /api/settings` (owner sign-in
+  required; invalid values get a 400 listing what is wrong).
+- The Insights page shows the active settings under its title; click them to open Settings.
 
 ## Every setting that changes the bill
 
-All of them live in one place: `COST_PROFILES` in `packages/core/src/settings.ts`. Change a value in either profile,
-commit, and redeploy (`docker compose up -d --build`).
+| Setting (Settings page)                               | Standard                     | Lean                               | What it changes                                                                                              |
+| ----------------------------------------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Videos per day                                        | 3                            | 1                                  | Most videos made per day. The biggest lever: each video costs Claude, voice and X reads                      |
+| Scan from / until / every                             | 07:00–23:00, hourly (17/day) | 07:00–22:00, every 3 hours (6/day) | How often trends are checked (Lagos time, at 5 past the hour). Each scan is one X request and one Haiku call |
+| Minimum score                                         | 7                            | 7.5                                | Minimum virality score for a story to become a video. Higher = fewer, stronger videos                        |
+| X reactions per story                                 | 30                           | 20                                 | X posts read per story for "what people are saying". `0` turns reactions off                                 |
+| Sources: X trends                                     | on                           | on                                 | X trends ($0.01 per scan). The other sources are free                                                        |
+| Sources: Google Trends, YouTube, news feeds, fixtures | on                           | on                                 | Free sources; turn off only to reduce noise                                                                  |
+| Models: research, script writer, claim check          | Opus 5.5                     | Sonnet 5.5                         | Model for research, scripts and the claim check. Sonnet is about half the price                              |
+| Models: trend triage, screenshot reading              | Haiku 5.5                    | Haiku 5.5                          | Trend triage, reactions and reading analytics screenshots (already the cheapest)                             |
+| Searches per story                                    | 3                            | 2                                  | Web searches per story during research (1–5, $0.01 each plus tokens)                                         |
+| Metrics checks                                        | after 1 and 3 days           | after 1 day                        | When performance is checked after posting (X lookups cost $0.005 each)                                       |
 
-| Setting                                                       | Standard                     | Lean                               | What it changes                                                                         |
-| ------------------------------------------------------------- | ---------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `videosPerDay`                                                | 3                            | 1                                  | Most videos made per day. The biggest lever: each video costs Claude, voice and X reads |
-| `scan`                                                        | 07:05–23:05, hourly (17/day) | 07:05–22:05, every 3 hours (6/day) | How often trends are checked. Each scan is one X trends request and one Haiku call      |
-| `minScore`                                                    | 7                            | 7.5                                | Minimum virality score for a story to become a video. Higher = fewer, stronger videos   |
-| `xReactionsPerStory`                                          | 30                           | 20                                 | X posts read per story for "what people are saying". `0` turns reactions off            |
-| `sources.xTrends`                                             | on                           | on                                 | X trends ($0.01 per scan). The other sources are free                                   |
-| `sources.googleTrends` / `youtube` / `newsFeeds` / `fixtures` | on                           | on                                 | Free sources; turn off only to reduce noise                                             |
-| `models.research` / `writer` / `judge`                        | Opus 5.5                     | Sonnet 5.5                         | Model for research, scripts and the claim check. Sonnet is about half the price         |
-| `models.triage` / `vision`                                    | Haiku 5.5                    | Haiku 5.5                          | Trend triage and reading analytics screenshots (already the cheapest)                   |
-| `researchSearches`                                            | 3                            | 2                                  | Web searches per story during research (1–5, $0.01 each plus tokens)                    |
-| `metricsCheckpointHours`                                      | 24, 72                       | 24                                 | When performance is checked after posting (X lookups cost $0.005 each)                  |
+The two presets are `COST_PROFILES` in `packages/core/src/costs.ts`, next to the estimator the Settings page uses.
 
 Before switching the writer or judge to a cheaper model for good, run `pnpm eval` (about $1) to check that script
 quality and the claim check still pass.

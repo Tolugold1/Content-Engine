@@ -1,5 +1,5 @@
-export { getClaude, MODELS } from "./client";
-export { AiOutputError, AiRefusalError, runStructured, type AiContext, type UsageSink } from "./run";
+export { getClaude } from "./client";
+export { AiOutputError, AiRefusalError, modelsFor, runStructured, searchesFor, type AiContext, type UsageSink } from "./run";
 export { triageItems, TRIAGE_PROMPT_VERSION, type TriagedStory } from "./triage";
 export { analyseReactions, REACTIONS_PROMPT_VERSION, type ReactionAnalysis, type StoryBrief } from "./reactions";
 export { extractEvidence, researchStory, RESEARCH_PROMPT_VERSION, type ResearchEvidence, type ResearchResult } from "./research";

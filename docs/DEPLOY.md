@@ -23,7 +23,7 @@ docker compose exec worker pnpm telegram:webhook   # connect Telegram to https:/
 curl https://studio.example.com/api/health
 ```
 
-Apply the database migration once in Supabase (SQL Editor, or `supabase db push`), then open `https://<domain>/signup` and create your account (see `SETUP.md#authentication`).
+Apply the database migrations once in Supabase (each file in `supabase/migrations/` in name order in the SQL Editor, or `supabase db push`), then open `https://<domain>/signup` and create your account (see `SETUP.md#authentication`).
 
 ## Operating it
 
@@ -34,8 +34,9 @@ Apply the database migration once in Supabase (SQL Editor, or `supabase db push`
 | Update                          | `git pull && docker compose up -d --build`                            |
 | Restart one service             | `docker compose restart worker`                                       |
 | Trigger a scan                  | Dashboard → Scan now                                                  |
+| Change costs, pause scanning    | Dashboard → Settings (applies from the next scan, no restart)         |
 
-The trend scout runs hourly from 07:05 to 23:05 Lagos time on the standard profile, and every 3 hours on the lean one (`COST_PROFILE` in `.env`; see `COSTS.md`).
+The worker wakes at 5 past every hour (Lagos time) and scans only in the hours allowed on the Settings page: hourly from 07:05 to 23:05 on the Standard preset, every 3 hours on Lean. See `COSTS.md`.
 
 ## Security notes
 

@@ -1,5 +1,4 @@
 import { featureStatus } from "@content-engine/config";
-import { COST_PROFILE, describeCosts } from "@content-engine/core";
 import { getRepository } from "@content-engine/db";
 import { NextResponse } from "next/server";
 
@@ -9,8 +8,6 @@ export async function GET() {
     ok: true,
     service: "web",
     data: getRepository().kind,
-    costProfile: COST_PROFILE,
-    costs: describeCosts(),
     features: featureStatus(),
   });
 }

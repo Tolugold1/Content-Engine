@@ -1,10 +1,11 @@
-import { COST_PROFILE, describeCosts } from "@content-engine/core";
+import { describeCosts } from "@content-engine/core";
 import { BadgeCheck, CircleDollarSign, Clapperboard, PencilLine } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalibrationChart } from "@/components/calibration-chart";
 import { StatTile } from "@/components/stat-tile";
 import { compactNumber, formatUsd, STATUS_LABEL } from "@/lib/format";
-import { getInsights } from "@/lib/data";
+import { getInsights, getSettings } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Insights" };
 
@@ -22,7 +23,7 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 export default async function InsightsPage() {
-  const insights = await getInsights(30);
+  const [insights, { profile, costs }] = await Promise.all([getInsights(30), getSettings()]);
   const maxStage = Math.max(0.0001, ...insights.spendByStage.map((row) => row.costUsd));
 
   return (
@@ -33,10 +34,13 @@ export default async function InsightsPage() {
         <p className="mt-3 max-w-xl text-muted">
           Cost per video, where the money goes, how often drafts pass first time, and whether the virality scores predict views.
         </p>
-        <p className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-black/30 px-3 py-1.5 text-xs text-cream">
-          <span className="font-semibold uppercase tracking-wider text-gold">{COST_PROFILE} profile</span>
-          <span className="text-muted">{describeCosts()}</span>
-        </p>
+        <Link
+          href="/settings"
+          className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-black/30 px-3 py-1.5 text-xs text-cream transition-colors hover:border-gold/40"
+        >
+          <span className="font-semibold uppercase tracking-wider text-gold">{profile} settings</span>
+          <span className="text-muted">{describeCosts(costs)}</span>
+        </Link>
       </header>
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

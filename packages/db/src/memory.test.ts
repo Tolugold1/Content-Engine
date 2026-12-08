@@ -104,3 +104,17 @@ describe("MemoryRepository pipeline writes", () => {
     expect(reloaded?.costUsd).toBeCloseTo(draft.costUsd + 0.5);
   });
 });
+
+describe("MemoryRepository settings", () => {
+  it("returns null until saved, then the saved settings with a timestamp", async () => {
+    const { COST_PROFILES } = await import("@content-engine/core");
+    const repo = new MemoryRepository({ seed: false });
+    expect(await repo.getSettings()).toBeNull();
+    const saved = await repo.saveSettings({ profile: "lean", costs: COST_PROFILES.lean });
+    expect(saved.updatedAt).toBeTruthy();
+    expect((await repo.getSettings())?.costs.videosPerDay).toBe(1);
+    // Stored copies are independent of the caller's object.
+    saved.costs.videosPerDay = 9;
+    expect((await repo.getSettings())?.costs.videosPerDay).toBe(1);
+  });
+});

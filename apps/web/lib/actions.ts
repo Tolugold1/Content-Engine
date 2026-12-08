@@ -1,6 +1,7 @@
 "use server";
 
 import { Platform } from "@content-engine/core";
+import { saveCosts } from "@content-engine/services";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { describeError } from "@/lib/api";
@@ -56,5 +57,12 @@ export async function requestScanAction(): Promise<ActionResult> {
   return run(async () => {
     await reviews().requestScan("dashboard");
     return "Scan requested. New drafts will show up here and on Telegram.";
+  });
+}
+
+export async function saveSettingsAction(costs: unknown): Promise<ActionResult> {
+  return run(async () => {
+    const saved = await saveCosts(costs);
+    return `Saved${saved.profile === "custom" ? "" : ` (${saved.profile})`}. Changes apply from the next scan.`;
   });
 }

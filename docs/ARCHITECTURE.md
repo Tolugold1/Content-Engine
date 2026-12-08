@@ -84,6 +84,8 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 | PUT    | `/api/drafts/:id/posts/:platform`     | `{url}`; idempotent per platform                                                   |
 | GET    | `/api/drafts/:id/media/:kind`         | Video or still via a signed link; `?download=1` to save                            |
 | POST   | `/api/scans`                          | 202, asks the scout to run now                                                     |
+| GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved  |
+| PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid         |
 | GET    | `/api/health`                         | Which integrations are configured (public)                                         |
 | POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                           |
 
@@ -101,8 +103,21 @@ check it again (`apps/web/lib/auth`). The rules are pure functions with unit tes
 
 `supabase/migrations/20261121000000_init.sql`: `trends`, `evidence`, `drafts`, `claims`, `reviews`, `edits`, `posts`,
 `metrics`, `pipeline_events`, `usage`, `telegram_sessions`, `source_health`, plus the transactional functions
-`create_draft`, `transition_draft`, `review_draft`, `edit_caption`, `record_post`. RLS is on everywhere; only the
-server-side service role reads or writes.
+`create_draft`, `transition_draft`, `review_draft`, `edit_caption`, `record_post`.
+`supabase/migrations/20261208000000_app_settings.sql`: `app_settings`, a single row (`id = 1`, enforced by a check)
+holding the cost settings as validated JSON. RLS is on everywhere; only the server-side service role reads or writes.
+
+## Cost settings
+
+Everything that changes the bill is one validated object (`CostSettingsSchema` in `packages/core/src/costs.ts`):
+pause, videos per day, scan hours, minimum score, sources, X reactions, the model per stage, web searches and metrics
+checkpoints. The dashboard's Settings page edits it (with a live monthly estimate from the same module) and saves it
+through `saveCosts()` in `packages/services`; until the first save, the `COST_PROFILE` preset from `.env` is used.
+
+The worker loads the settings as the first step of every run (`activeCosts()`), so changes apply from the next run
+without a restart, and a replayed run keeps the settings it started with. The scout's cron wakes it at 5 past every
+hour; `scanDecision()` (`apps/worker/src/pipeline/select.ts`) ends the run before any paid call when the engine is
+paused or the hour is outside the scan window. "Scan now" always scans.
 
 ## Observability and cost
 

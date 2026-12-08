@@ -62,3 +62,17 @@ describe("draft assembly", () => {
     expect(draft.claims[0]).toMatchObject({ status: "reported", verdict: "supported" });
   });
 });
+
+describe("scan decision", () => {
+  it("always runs Scan now, and keeps scheduled scans to the hours and pause in Settings", async () => {
+    const { COST_PROFILES } = await import("@content-engine/core");
+    const { scanDecision } = await import("../src/pipeline/select");
+    const lean = COST_PROFILES.lean; // 07:00-22:00 Lagos, every 3 hours
+    const tenLagos = new Date("2026-12-08T09:05:00Z");
+    const elevenLagos = new Date("2026-12-08T10:05:00Z");
+    expect(scanDecision("schedule", lean, tenLagos).scan).toBe(true);
+    expect(scanDecision("schedule", lean, elevenLagos)).toEqual({ scan: false, reason: "Not a scan hour in Settings" });
+    expect(scanDecision("schedule", { ...lean, paused: true }, tenLagos)).toEqual({ scan: false, reason: "Paused in Settings" });
+    expect(scanDecision("manual", { ...lean, paused: true }, elevenLagos).scan).toBe(true);
+  });
+});

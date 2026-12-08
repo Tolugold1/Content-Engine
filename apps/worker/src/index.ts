@@ -1,5 +1,4 @@
 import { env, featureStatus, isConfigured } from "@content-engine/config";
-import { COST_PROFILE, describeCosts } from "@content-engine/core";
 import { MemoryRepository, setRepository } from "@content-engine/db";
 import { inngest } from "@content-engine/services";
 import { serve } from "inngest/node";
@@ -27,8 +26,6 @@ const server = createServer((req, res) => {
         ok: true,
         service: "worker",
         functions: functions.length,
-        costProfile: COST_PROFILE,
-        costs: describeCosts(),
         features: featureStatus(),
       }),
     );
@@ -48,7 +45,7 @@ server.headersTimeout = 15 * 60_000 + 1_000;
 const port = env().WORKER_PORT;
 server.listen(port, () => {
   console.log(`[worker] listening on :${port} (Inngest endpoint /api/inngest, ${functions.length} functions)`);
-  console.log(`[worker] cost profile "${COST_PROFILE}": ${describeCosts()}`);
+  console.log("[worker] running costs come from the dashboard's Settings page, read at the start of every run");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
