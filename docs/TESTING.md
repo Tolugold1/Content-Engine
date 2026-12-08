@@ -4,7 +4,7 @@
 
 ```bash
 pnpm install
-pnpm check        # format, lint, typecheck, 70 unit and integration tests
+pnpm check        # format, lint, typecheck, 72 unit and integration tests
 pnpm build        # production build of the dashboard
 ```
 

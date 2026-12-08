@@ -31,7 +31,8 @@ pnpm dev            # dashboard on http://localhost:3000 with fictional sample d
 pnpm check          # format, lint, typecheck, tests
 ```
 
-To run the real pipeline, add your keys (`docs/SETUP.md`) and follow `docs/TESTING.md`.
+To run the real pipeline and go live, follow [docs/RUNBOOK.md](docs/RUNBOOK.md): accounts, every `.env` value, a
+local run, deployment and troubleshooting, in order.
 
 | Script                         | Does                                                |
 | ------------------------------ | --------------------------------------------------- |
@@ -49,6 +50,7 @@ Vitest · GitHub Actions · Docker + Caddy.
 
 ## Docs
 
+- [Runbook](docs/RUNBOOK.md): from zero to live, step by step, with every `.env` value
 - [Architecture](docs/ARCHITECTURE.md): components, pipeline, review model, API, data model
 - [Setup](docs/SETUP.md): every key and where to get it
 - [Costs](docs/COSTS.md): what to subscribe to, monthly cost, and the settings that control it
