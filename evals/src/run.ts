@@ -5,6 +5,7 @@
  * Writes a JSON + Markdown report to evals/reports and exits 1 below the pass threshold,
  * so CI can block prompt changes that make scripts worse. Costs roughly $0.10 per case.
  */
+import "@content-engine/config/load-env";
 import { checkClaims, JUDGE_PROMPT_VERSION, writeScript, WRITER_PROMPT_VERSION, type AiContext } from "@content-engine/ai";
 import { requireFeature } from "@content-engine/config";
 import type { UsageRecord } from "@content-engine/core";

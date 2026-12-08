@@ -1,5 +1,8 @@
 # Setup: getting and slotting in the keys
 
+For one step-by-step path from accounts to a live server, follow [RUNBOOK.md](RUNBOOK.md). This page is the reference
+for each key.
+
 Everything the engine needs comes from environment variables. Copy `.env.example` to:
 
 - `.env` at the repository root (used by the worker and by Docker), and
@@ -12,11 +15,11 @@ Leave a value empty and that feature is skipped (the health endpoints at `/api/h
 | [Supabase](#supabase)             | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`                              | Everything beyond sample mode                     | Free tier          |
 | [Authentication](#authentication) | `SUPABASE_ANON_KEY`, `OWNER_EMAIL`, `SIGNUP_CODE`                        | Signing in to the dashboard                       | Free               |
 | [Inngest](#inngest)               | `INNGEST_DEV` (local) or `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY`     | Running the pipeline                              | Free (self-hosted) |
-| [Claude](#claude)                 | `ANTHROPIC_API_KEY`                                                      | Triage, scripts, claim checks, screenshot reading | ~$15–20/month      |
+| [Claude](#claude)                 | `ANTHROPIC_API_KEY`                                                      | Triage, scripts, claim checks, screenshot reading | ~$5–40/month       |
 | [ElevenLabs](#elevenlabs)         | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`                              | Your cloned voice                                 | $6–22/month        |
 | [Cloudflare R2](#cloudflare-r2)   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Storing audio, videos, stills                     | Free tier (10 GB)  |
 | [Telegram](#telegram)             | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`      | Review on your phone                              | Free               |
-| [X API](#x-api)                   | `X_BEARER_TOKEN`                                                         | X trends and reactions (optional)                 | ~$15–22/month      |
+| [X API](#x-api)                   | `X_BEARER_TOKEN`                                                         | X trends and reactions (optional)                 | ~$5–20/month       |
 | [YouTube](#youtube)               | `YOUTUBE_API_KEY`                                                        | Trending videos + Shorts metrics (optional)       | Free               |
 | [Football data](#football-data)   | `FOOTBALL_DATA_API_KEY`                                                  | Matchday Hype fixtures (optional)                 | Free tier          |
 | Dashboard                         | `APP_URL`, `DOMAIN`                                                      | Public access                                     | —                  |
@@ -56,10 +59,10 @@ Inngest runs the workflows: schedules, retries, waiting for your review, reminde
 
 ## Claude
 
-1. Create a key at console.anthropic.com → **API Keys**, put it in `ANTHROPIC_API_KEY`.
+1. Create a key in the Claude Console (platform.claude.com, formerly console.anthropic.com) → **API Keys**, put it in `ANTHROPIC_API_KEY`.
 2. Set a monthly spend limit in the console while you learn your real usage.
 
-Models are set in `packages/ai/src/client.ts`: Claude Haiku 5.5 for triage and screenshots, Claude Opus 5.5 for research, scripts and the claim check. Refusals fall back automatically to another model server-side.
+The model for each step is chosen on the dashboard's **Settings** page: Haiku 5.5 for triage and screenshots, and Opus 5.5 (Standard) or Sonnet 5.5 (Lean) for research, scripts and the claim check. Refusals fall back automatically to another model server-side.
 
 ## ElevenLabs
 

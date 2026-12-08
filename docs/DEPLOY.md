@@ -1,6 +1,7 @@
 # Deploying to a VPS
 
 One small server runs everything: the dashboard, the worker (rendering), the workflow server and HTTPS.
+For the full path including accounts, keys and troubleshooting, follow [RUNBOOK.md](RUNBOOK.md).
 
 ## Server
 

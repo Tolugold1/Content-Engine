@@ -3,6 +3,7 @@
  * for updates, feeding them to the same handler the webhook uses.
  *   pnpm telegram:poll
  */
+import "@content-engine/config/load-env";
 import { createBot, getTelegram } from "../src/index";
 
 const telegram = getTelegram();

@@ -2,6 +2,7 @@
  * Points Telegram at the dashboard's webhook. Run after deploying:
  *   pnpm telegram:webhook
  */
+import "@content-engine/config/load-env";
 import { env, requireFeature } from "@content-engine/config";
 import { getTelegram } from "../src/index";
 

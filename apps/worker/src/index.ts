@@ -1,3 +1,4 @@
+import "@content-engine/config/load-env";
 import { env, featureStatus, isConfigured } from "@content-engine/config";
 import { MemoryRepository, setRepository } from "@content-engine/db";
 import { inngest } from "@content-engine/services";
