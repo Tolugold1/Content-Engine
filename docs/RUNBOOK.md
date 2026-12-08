@@ -26,7 +26,7 @@ are in [COSTS.md](COSTS.md).
 | Service           | Needed?         | Sign up at               | Plan to pick                        |
 | ----------------- | --------------- | ------------------------ | ----------------------------------- |
 | Supabase          | Yes             | supabase.com             | Free                                |
-| Anthropic Console | Yes             | console.anthropic.com    | Pay as you go (buy credits)         |
+| Claude Console    | Yes             | platform.claude.com      | Pay as you go (buy credits)         |
 | ElevenLabs        | Yes             | elevenlabs.io            | Starter ($6) for 1 video a day      |
 | Cloudflare        | Yes             | dash.cloudflare.com      | Free (R2 needs a card on file)      |
 | Telegram          | Yes             | Telegram app             | Free                                |
@@ -93,7 +93,7 @@ openssl rand -hex 32   # INNGEST_SIGNING_KEY (production, a different value)
 
 ## 5. Claude
 
-1. console.anthropic.com → **Billing**: add credits ($20 is plenty to start) and set a **monthly spend limit**.
+1. platform.claude.com (the Claude Console, formerly console.anthropic.com) → **Billing**: add credits ($20 is plenty to start) and set a **monthly spend limit**.
 2. **Settings → API keys → Create key** → `ANTHROPIC_API_KEY`.
 
 Which model runs each step is chosen on the dashboard's Settings page later, not here.
@@ -271,19 +271,20 @@ then open http://localhost:8288.
 
 ## 14. When something goes wrong
 
-| Symptom                                               | Likely cause                                                       | Fix                                                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Every page answers 503 "Sign-in is not configured"    | Production without the sign-in keys                                | Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OWNER_EMAIL`; recreate `web`                                               |
-| `/signup` says sign-up is closed                      | Your account already exists                                        | Use `/login`; reset the password in Supabase **Authentication → Users**                                              |
-| `/signup` says the code is wrong                      | `SIGNUP_CODE` differs or the web container has the old `.env`      | Check the value; `docker compose up -d --force-recreate web`                                                         |
-| No HTTPS / browser warns about the certificate        | DNS not pointing at the server yet, or ports 80/443 closed         | Check the A record and `ufw status`; `docker compose logs caddy`                                                     |
-| Telegram buttons do nothing                           | Webhook not set, `APP_URL` not https, or secret mismatch           | Rerun `docker compose exec worker pnpm telegram:webhook`; check `https://api.telegram.org/bot<TOKEN>/getWebhookInfo` |
-| The bot ignores you                                   | Wrong `TELEGRAM_CHAT_ID`                                           | Repeat step 8.3 and recreate the containers                                                                          |
-| Scan now does nothing                                 | Inngest keys missing/different, or `INNGEST_DEV` set in production | Both keys set, `INNGEST_DEV` empty; `docker compose logs inngest worker`                                             |
-| `trend-scout` ends with "Paused in Settings"          | The engine is paused                                               | Settings → turn off Pause                                                                                            |
-| `trend-scout` ends with "Not a scan hour in Settings" | Outside your scan hours (normal)                                   | Nothing, or widen the hours on Settings                                                                              |
-| `trend-scout` ends with "Daily quota reached"         | Videos per day already made today                                  | Raise Videos per day on Settings, or wait for tomorrow                                                               |
-| A draft is marked failed                              | Claims weren't supported by evidence after one rewrite (by design) | Nothing to fix; check its timeline on the draft page                                                                 |
-| A step fails naming a missing key                     | That key is empty in `.env`                                        | Fill it in (the message links the SETUP.md section) and recreate the containers                                      |
-| Rendering fails or the worker restarts                | Not enough memory                                                  | Use an 8 GB server                                                                                                   |
-| Supabase says the project is paused                   | Free projects pause after a week without traffic                   | Restore it in the Supabase dashboard; hourly scans keep it awake                                                     |
+| Symptom                                                       | Likely cause                                                                                | Fix                                                                                                                                                  |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every page answers 503 "Sign-in is not configured"            | Production without the sign-in keys                                                         | Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OWNER_EMAIL`; recreate `web`                                                                               |
+| `/signup` says sign-up is closed                              | Your account already exists                                                                 | Use `/login`; reset the password in Supabase **Authentication → Users**                                                                              |
+| `/signup` says the code is wrong                              | `SIGNUP_CODE` differs or the web container has the old `.env`                               | Check the value; `docker compose up -d --force-recreate web`                                                                                         |
+| No HTTPS / browser warns about the certificate                | DNS not pointing at the server yet, or ports 80/443 closed                                  | Check the A record and `ufw status`; `docker compose logs caddy`                                                                                     |
+| Telegram buttons do nothing                                   | Webhook not set, `APP_URL` not https, or secret mismatch                                    | Rerun `docker compose exec worker pnpm telegram:webhook`; check `https://api.telegram.org/bot<TOKEN>/getWebhookInfo`                                 |
+| The bot ignores you                                           | Wrong `TELEGRAM_CHAT_ID`                                                                    | Repeat step 8.3 and recreate the containers                                                                                                          |
+| Scan now does nothing                                         | Inngest keys missing/different, or `INNGEST_DEV` set in production                          | Both keys set, `INNGEST_DEV` empty; `docker compose logs inngest worker`                                                                             |
+| `trend-scout` ends with "Paused in Settings"                  | The engine is paused                                                                        | Settings → turn off Pause                                                                                                                            |
+| `trend-scout` ends with "Not a scan hour in Settings"         | Outside your scan hours (normal)                                                            | Nothing, or widen the hours on Settings                                                                                                              |
+| `trend-scout` ends with "Daily quota reached"                 | Videos per day already made today                                                           | Raise Videos per day on Settings, or wait for tomorrow                                                                                               |
+| A draft is marked failed                                      | Claims weren't supported by evidence after one rewrite (by design)                          | Nothing to fix; check its timeline on the draft page                                                                                                 |
+| A step fails naming a missing key                             | That key is empty in `.env`                                                                 | Fill it in (the message links the SETUP.md section) and recreate the containers                                                                      |
+| Rendering fails or the worker restarts                        | Not enough memory                                                                           | Use an 8 GB server                                                                                                                                   |
+| Supabase says the project is paused                           | Free projects pause after a week without traffic                                            | Restore it in the Supabase dashboard; hourly scans keep it awake                                                                                     |
+| Claude Console sign-in says "We couldn't verify your browser" | The sign-in page's automated browser check failed (blocked by an extension, VPN or network) | Try a private window, turn off ad/privacy extensions and VPN, switch network (e.g. phone hotspot) or browser; then contact support from that message |

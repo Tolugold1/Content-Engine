@@ -59,7 +59,7 @@ Inngest runs the workflows: schedules, retries, waiting for your review, reminde
 
 ## Claude
 
-1. Create a key at console.anthropic.com → **API Keys**, put it in `ANTHROPIC_API_KEY`.
+1. Create a key in the Claude Console (platform.claude.com, formerly console.anthropic.com) → **API Keys**, put it in `ANTHROPIC_API_KEY`.
 2. Set a monthly spend limit in the console while you learn your real usage.
 
 The model for each step is chosen on the dashboard's **Settings** page: Haiku 5.5 for triage and screenshots, and Opus 5.5 (Standard) or Sonnet 5.5 (Lean) for research, scripts and the claim check. Refusals fall back automatically to another model server-side.
