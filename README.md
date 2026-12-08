@@ -48,7 +48,8 @@ Vitest · GitHub Actions · Docker + Caddy.
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md): components, pipeline, review model, API, data model
-- [Setup](docs/SETUP.md): every key, where to get it, what it costs
+- [Setup](docs/SETUP.md): every key and where to get it
+- [Costs](docs/COSTS.md): what to subscribe to, monthly cost, and the settings that control it
 - [Testing](docs/TESTING.md): automated checks and the manual test checklist
 - [Deploy](docs/DEPLOY.md): one VPS with Docker Compose
 

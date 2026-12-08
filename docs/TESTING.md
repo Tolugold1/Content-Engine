@@ -4,7 +4,7 @@
 
 ```bash
 pnpm install
-pnpm check        # format, lint, typecheck, 58 unit and integration tests
+pnpm check        # format, lint, typecheck, 61 unit and integration tests
 pnpm build        # production build of the dashboard
 ```
 
@@ -33,19 +33,19 @@ pnpm telegram:poll                                                 # Telegram wi
 
 ### Checklist
 
-| #   | Do                                                                                                                 | Expect                                                                                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 0   | Open `/signup`, create your account with `OWNER_EMAIL` and `SIGNUP_CODE`; sign out; sign in at `/login`            | You land in the Studio; `/signup` then says sign-up is closed; other emails and wrong codes are refused            |
-| 1   | Studio → **Scan now**                                                                                              | Inngest UI shows `trend-scout` running; Studio's source list fills in                                              |
-| 2   | Wait for `produce-draft` (2–5 min per story)                                                                       | Steps: reactions → research → script → claim check → voice → render                                                |
-| 3   | —                                                                                                                  | Telegram receives the video with Approve / Reject / Edit; the draft is in Review on the dashboard                  |
-| 4   | Tap **Approve** in Telegram                                                                                        | Telegram caption shows "Approved on Telegram"; the dashboard shows the posting kit (refresh happens automatically) |
-| 5   | On another draft, click **Reject** on the dashboard with a reason                                                  | The Telegram preview updates to "Rejected on the dashboard"                                                        |
-| 6   | Approve the same draft in both places quickly                                                                      | Only one decision is kept; the other side says "Already approved"                                                  |
-| 7   | Telegram: **Edit caption** → pick X → send new text                                                                | The caption changes on the dashboard; an edit appears on Insights                                                  |
-| 8   | Post the MP4 by hand, tap **Mark TikTok as posted**, paste the link                                                | Draft shows Posted; `track-metrics` waits 24h                                                                      |
-| 9   | Wait 24h (to test sooner, set `metricsCheckpointHours: [0.05]` in `packages/core/src/settings.ts`, i.e. 3 minutes) | The bot asks for analytics screenshots; send one and the numbers appear under Performance                          |
-| 10  | Insights page                                                                                                      | Spend by stage and cost per posted video are filled in                                                             |
+| #   | Do                                                                                                                                       | Expect                                                                                                             |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 0   | Open `/signup`, create your account with `OWNER_EMAIL` and `SIGNUP_CODE`; sign out; sign in at `/login`                                  | You land in the Studio; `/signup` then says sign-up is closed; other emails and wrong codes are refused            |
+| 1   | Studio → **Scan now**                                                                                                                    | Inngest UI shows `trend-scout` running; Studio's source list fills in                                              |
+| 2   | Wait for `produce-draft` (2–5 min per story)                                                                                             | Steps: reactions → research → script → claim check → voice → render                                                |
+| 3   | —                                                                                                                                        | Telegram receives the video with Approve / Reject / Edit; the draft is in Review on the dashboard                  |
+| 4   | Tap **Approve** in Telegram                                                                                                              | Telegram caption shows "Approved on Telegram"; the dashboard shows the posting kit (refresh happens automatically) |
+| 5   | On another draft, click **Reject** on the dashboard with a reason                                                                        | The Telegram preview updates to "Rejected on the dashboard"                                                        |
+| 6   | Approve the same draft in both places quickly                                                                                            | Only one decision is kept; the other side says "Already approved"                                                  |
+| 7   | Telegram: **Edit caption** → pick X → send new text                                                                                      | The caption changes on the dashboard; an edit appears on Insights                                                  |
+| 8   | Post the MP4 by hand, tap **Mark TikTok as posted**, paste the link                                                                      | Draft shows Posted; `track-metrics` waits 24h                                                                      |
+| 9   | Wait 24h (to test sooner, set `metricsCheckpointHours: [0.05]` in the active profile in `packages/core/src/settings.ts`, i.e. 3 minutes) | The bot asks for analytics screenshots; send one and the numbers appear under Performance                          |
+| 10  | Insights page                                                                                                                            | Spend by stage and cost per posted video are filled in                                                             |
 
 ### Useful commands
 

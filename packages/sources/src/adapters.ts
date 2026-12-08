@@ -1,5 +1,5 @@
 import { env, isConfigured } from "@content-engine/config";
-import { SOURCES, UNIT_PRICES, type RawItem, type UsageRecord } from "@content-engine/core";
+import { COSTS, SOURCES, UNIT_PRICES, type RawItem, type UsageRecord } from "@content-engine/core";
 import { parseFeed, parseGoogleTrends } from "./feeds";
 import { fetchJson, fetchText, SourceError } from "./http";
 
@@ -32,7 +32,7 @@ function usage(stage: string, model: string, units: number, costUsd: number): Om
  */
 export const xTrends: SourceAdapter = {
   name: "X trends (NG)",
-  enabled: () => isConfigured("xApi"),
+  enabled: () => COSTS.sources.xTrends && isConfigured("xApi"),
   async fetch() {
     const body = await fetchJson<{ data?: Array<Record<string, unknown>> }>(
       this.name,
@@ -52,7 +52,7 @@ export const xTrends: SourceAdapter = {
 
 export const googleTrends: SourceAdapter = {
   name: "Google Trends NG",
-  enabled: () => true,
+  enabled: () => COSTS.sources.googleTrends,
   async fetch() {
     const xml = await fetchText(this.name, `https://trends.google.com/trending/rss?geo=${SOURCES.googleTrendsGeo}`);
     return { items: parseGoogleTrends(xml) };
@@ -61,7 +61,7 @@ export const googleTrends: SourceAdapter = {
 
 export const youtubePopular: SourceAdapter = {
   name: "YouTube most popular NG",
-  enabled: () => isConfigured("youtube"),
+  enabled: () => COSTS.sources.youtube && isConfigured("youtube"),
   async fetch() {
     const params = new URLSearchParams({
       part: "snippet,statistics",
@@ -89,7 +89,7 @@ export const youtubePopular: SourceAdapter = {
 
 export const newsFeeds: SourceAdapter = {
   name: "News RSS",
-  enabled: () => SOURCES.feeds.length > 0,
+  enabled: () => COSTS.sources.newsFeeds && SOURCES.feeds.length > 0,
   async fetch() {
     const since = new Date(Date.now() - 24 * 3_600_000);
     const results = await Promise.allSettled(SOURCES.feeds.map(async (url) => parseFeed(await fetchText(this.name, url), url, since)));
@@ -112,7 +112,7 @@ interface FootballMatch {
 /** Matchday content is scheduled, not discovered: today's fixtures and fresh results for followed teams. */
 export const footballFixtures: SourceAdapter = {
   name: "Fixtures feed",
-  enabled: () => isConfigured("football"),
+  enabled: () => COSTS.sources.fixtures && isConfigured("football"),
   async fetch() {
     const today = new Date().toISOString().slice(0, 10);
     const params = new URLSearchParams({ competitions: SOURCES.footballCompetitions.join(","), dateFrom: today, dateTo: today });

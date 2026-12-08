@@ -1,3 +1,4 @@
+import { COST_PROFILE, describeCosts } from "@content-engine/core";
 import { BadgeCheck, CircleDollarSign, Clapperboard, PencilLine } from "lucide-react";
 import type { Metadata } from "next";
 import { CalibrationChart } from "@/components/calibration-chart";
@@ -31,6 +32,10 @@ export default async function InsightsPage() {
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl">How the engine is doing</h1>
         <p className="mt-3 max-w-xl text-muted">
           Cost per video, where the money goes, how often drafts pass first time, and whether the virality scores predict views.
+        </p>
+        <p className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-black/30 px-3 py-1.5 text-xs text-cream">
+          <span className="font-semibold uppercase tracking-wider text-gold">{COST_PROFILE} profile</span>
+          <span className="text-muted">{describeCosts()}</span>
         </p>
       </header>
 

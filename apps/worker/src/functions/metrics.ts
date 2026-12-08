@@ -1,5 +1,5 @@
 import { readAnalyticsScreenshot } from "@content-engine/ai";
-import { PLATFORM_INFO, SCHEDULE, UNIT_PRICES, type Metrics, type Platform } from "@content-engine/core";
+import { COSTS, PLATFORM_INFO, UNIT_PRICES, type Metrics, type Platform } from "@content-engine/core";
 import { events, inngest } from "@content-engine/services";
 import { xPostMetrics, youtubeVideoMetrics } from "@content-engine/sources";
 import { escapeHtml, metricsRequest } from "@content-engine/telegram";
@@ -16,7 +16,7 @@ export const trackMetrics = inngest.createFunction(
   { id: "track-metrics", triggers: [events.draftPosted], idempotency: "event.data.draftId" },
   async ({ event, step }) => {
     let waited = 0;
-    for (const hours of SCHEDULE.metricsCheckpointHours) {
+    for (const hours of COSTS.metricsCheckpointHours) {
       const checkpoint = `${hours}h`;
       await step.sleep(`wait-${checkpoint}`, `${hours - waited}h`);
       waited = hours;

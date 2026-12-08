@@ -1,5 +1,5 @@
 import { triageItems } from "@content-engine/ai";
-import { SCHEDULE, startOfLocalDay } from "@content-engine/core";
+import { COSTS, scanCron, SCHEDULE, startOfLocalDay } from "@content-engine/core";
 import { events, inngest } from "@content-engine/services";
 import { collectTrends } from "@content-engine/sources";
 import { cron } from "inngest";
@@ -13,7 +13,7 @@ import { selectStories, toSelectedEvent } from "../pipeline/select";
 export const trendScout = inngest.createFunction(
   {
     id: "trend-scout",
-    triggers: [cron(SCHEDULE.scanCron), events.scoutRequested],
+    triggers: [cron(scanCron(COSTS.scan)), events.scoutRequested],
     concurrency: 1,
     retries: 2,
   },
@@ -27,7 +27,7 @@ export const trendScout = inngest.createFunction(
 
     const remaining = await step.run("check-daily-quota", async () => {
       const made = await repo().countDraftsSince(startOfLocalDay(SCHEDULE.timezone));
-      return SCHEDULE.maxDraftsPerDay - made;
+      return COSTS.videosPerDay - made;
     });
     if (remaining <= 0) return { selected: 0, reason: "Daily quota reached" };
     if (collected.items.length === 0) return { selected: 0, reason: "No items from sources" };
@@ -37,7 +37,7 @@ export const trendScout = inngest.createFunction(
       return triageItems(aiContext(null), collected.items, recent);
     });
 
-    const selected = selectStories(stories, remaining, SCHEDULE.minScore);
+    const selected = selectStories(stories, remaining, COSTS.minScore);
     if (selected.length > 0) {
       await step.sendEvent(
         "select-stories",

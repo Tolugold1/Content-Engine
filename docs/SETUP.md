@@ -101,6 +101,9 @@ Google Cloud console → enable **YouTube Data API v3** → **Credentials → AP
 
 Register at football-data.org (free tier), copy the token into `FOOTBALL_DATA_API_KEY`. Followed teams and competitions are in `packages/core/src/settings.ts`.
 
-## Brand and schedule
+## Brand, schedule and costs
 
-Brand voice, hashtag, posting times, daily quota, minimum score, news feeds and followed teams live in `packages/core/src/settings.ts`. Change them there; no other file needs editing.
+Brand voice, hashtag, posting times, news feeds and followed teams live in `packages/core/src/settings.ts`.
+Everything that changes the monthly bill (videos per day, scan frequency, X reactions, models, web searches) is in
+`COST_PROFILES` in the same file; switch between the standard and lean profiles with `COST_PROFILE` in `.env`.
+See [COSTS.md](COSTS.md).

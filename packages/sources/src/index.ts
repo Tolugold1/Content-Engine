@@ -1,5 +1,5 @@
 import { env, isConfigured } from "@content-engine/config";
-import { errorMessage, SOURCES, UNIT_PRICES, type RawItem, type Reaction, type UsageRecord } from "@content-engine/core";
+import { COSTS, errorMessage, UNIT_PRICES, type RawItem, type Reaction, type UsageRecord } from "@content-engine/core";
 import { ALL_SOURCES, type SourceAdapter } from "./adapters";
 import { fetchJson } from "./http";
 
@@ -55,9 +55,10 @@ interface SearchResponse {
 /** Pulls the most relevant recent posts about a story (paid per post read). */
 export async function searchReactions(
   query: string,
-  max = SOURCES.reactionsPerStory,
+  max: number = COSTS.xReactionsPerStory,
 ): Promise<{ reactions: Reaction[]; usage: Omit<UsageRecord, "trendId"> | null }> {
-  if (!isConfigured("xApi")) return { reactions: [], usage: null };
+  // Reactions are optional: no X key, or 0 reactions per story, means none are read (and none are paid for).
+  if (!isConfigured("xApi") || max <= 0) return { reactions: [], usage: null };
   const params = new URLSearchParams({
     query: `${query} -is:retweet`,
     max_results: String(Math.min(100, Math.max(10, max))),

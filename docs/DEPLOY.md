@@ -35,7 +35,7 @@ Apply the database migration once in Supabase (SQL Editor, or `supabase db push`
 | Restart one service             | `docker compose restart worker`                                       |
 | Trigger a scan                  | Dashboard → Scan now                                                  |
 
-The trend scout runs hourly from 07:05 to 23:05 Lagos time (`SCHEDULE` in `packages/core/src/settings.ts`).
+The trend scout runs hourly from 07:05 to 23:05 Lagos time on the standard profile, and every 3 hours on the lean one (`COST_PROFILE` in `.env`; see `COSTS.md`).
 
 ## Security notes
 

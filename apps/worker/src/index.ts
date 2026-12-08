@@ -1,4 +1,5 @@
 import { env, featureStatus, isConfigured } from "@content-engine/config";
+import { COST_PROFILE, describeCosts } from "@content-engine/core";
 import { MemoryRepository, setRepository } from "@content-engine/db";
 import { inngest } from "@content-engine/services";
 import { serve } from "inngest/node";
@@ -21,7 +22,16 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "worker", functions: functions.length, features: featureStatus() }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        service: "worker",
+        functions: functions.length,
+        costProfile: COST_PROFILE,
+        costs: describeCosts(),
+        features: featureStatus(),
+      }),
+    );
     return;
   }
   if (url.pathname.startsWith("/api/inngest")) {
@@ -38,6 +48,7 @@ server.headersTimeout = 15 * 60_000 + 1_000;
 const port = env().WORKER_PORT;
 server.listen(port, () => {
   console.log(`[worker] listening on :${port} (Inngest endpoint /api/inngest, ${functions.length} functions)`);
+  console.log(`[worker] cost profile "${COST_PROFILE}": ${describeCosts()}`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

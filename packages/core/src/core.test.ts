@@ -92,3 +92,29 @@ describe("time and money", () => {
     expect(computeInsights([], []).costPerPostedUsd).toBeNull();
   });
 });
+
+describe("cost profiles", () => {
+  it("picks lean only when asked, in any case", async () => {
+    const { resolveCostProfile } = await import("./settings");
+    expect(resolveCostProfile(" LEAN ")).toBe("lean");
+    expect(resolveCostProfile(undefined)).toBe("standard");
+    expect(resolveCostProfile("cheap")).toBe("standard");
+  });
+
+  it("builds the scan schedule and counts scans per day", async () => {
+    const { COST_PROFILES, scanCron, scansPerDay } = await import("./settings");
+    expect(scanCron(COST_PROFILES.standard.scan, "Africa/Lagos")).toBe("TZ=Africa/Lagos 5 7-23 * * *");
+    expect(scanCron(COST_PROFILES.lean.scan, "Africa/Lagos")).toBe("TZ=Africa/Lagos 5 7-22/3 * * *");
+    expect(scansPerDay(COST_PROFILES.standard.scan)).toBe(17);
+    expect(scansPerDay(COST_PROFILES.lean.scan)).toBe(6);
+    expect(() => scanCron({ firstHour: 20, lastHour: 8, everyHours: 1 })).toThrow();
+  });
+
+  it("only uses models the cost tracker knows the price of", async () => {
+    const { COST_PROFILES } = await import("./settings");
+    const { MODEL_PRICES } = await import("./pricing");
+    for (const profile of Object.values(COST_PROFILES)) {
+      for (const model of Object.values(profile.models)) expect(MODEL_PRICES).toHaveProperty(model);
+    }
+  });
+});

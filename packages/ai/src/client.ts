@@ -1,17 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { requireFeature } from "@content-engine/config";
+import { COSTS } from "@content-engine/core";
 
 /**
- * Model routing: cheap Haiku for high-volume triage and reading screenshots,
- * Opus for the work viewers see (scripts) and the claim checker.
+ * Model per stage, from the active cost profile (packages/core/src/settings.ts):
+ * Haiku for high-volume triage and screenshots; Opus or Sonnet for research,
+ * scripts and the claim check.
  */
-export const MODELS = {
-  triage: "claude-haiku-5-5",
-  vision: "claude-haiku-5-5",
-  research: "claude-opus-5-5",
-  writer: "claude-opus-5-5",
-  judge: "claude-opus-5-5",
-} as const;
+export const MODELS = COSTS.models;
+
+/** Web searches per research call, kept between 1 and 5. */
+export const RESEARCH_SEARCHES = Math.min(5, Math.max(1, Math.round(COSTS.researchSearches)));
 
 /** Models that support server-side refusal fallbacks. */
 export const FALLBACK_MODELS: ReadonlySet<string> = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);

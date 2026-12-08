@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { domainOf } from "@content-engine/core";
-import { getClaude, MODELS } from "./client";
+import { getClaude, MODELS, RESEARCH_SEARCHES } from "./client";
 import { fallbackOptions, recordClaudeUsage, type AiContext } from "./run";
 
 export const RESEARCH_PROMPT_VERSION = "research-v1";
@@ -18,7 +18,7 @@ export interface ResearchResult {
 }
 
 const SYSTEM = `You are a fact-checker for a Nigerian news-and-gist video channel.
-Find reporting by news outlets about the story you are given. Search at most three times.
+Find reporting by news outlets about the story you are given. Search at most ${RESEARCH_SEARCHES} times.
 Prefer established Nigerian and international outlets. Social media posts, forums and anonymous blogs are not sources.
 Write one short sentence per distinct fact you could verify and cite the source for each.
 If you cannot find reporting, say so plainly. Never guess.`;
@@ -43,7 +43,7 @@ export async function researchStory(ctx: AiContext, story: { title: string; summ
       max_tokens: 8_000,
       system: SYSTEM,
       messages,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 3 }],
+      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RESEARCH_SEARCHES }],
       output_config: { effort: "medium" },
       ...fallbackOptions(MODELS.research),
     });
