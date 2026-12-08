@@ -1,7 +1,6 @@
 import { Platform } from "@content-engine/core";
 import { z } from "zod";
-import { MODELS } from "./client";
-import { runStructured, type AiContext } from "./run";
+import { modelsFor, runStructured, type AiContext } from "./run";
 
 export const VISION_PROMPT_VERSION = "vision-v1";
 
@@ -26,7 +25,7 @@ export async function readAnalyticsScreenshot(
 ): Promise<AnalyticsReading> {
   return runStructured(ctx, {
     stage: "metrics_vision",
-    model: MODELS.vision,
+    model: modelsFor(ctx).vision,
     promptVersion: VISION_PROMPT_VERSION,
     effort: "low",
     system: SYSTEM,

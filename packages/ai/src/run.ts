@@ -1,16 +1,27 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { claudeCost, type UsageRecord } from "@content-engine/core";
+import { claudeCost, defaultCosts, type CostSettings, type UsageRecord } from "@content-engine/core";
 import type { z } from "zod";
 import { FALLBACK_BETA, FALLBACK_MODELS, getClaude } from "./client";
 
 export type UsageSink = (record: UsageRecord) => Promise<void>;
 
-/** Per-call context: where costs are recorded and which trend they belong to. */
+/** Per-call context: where costs are recorded, which trend they belong to, and the active settings. */
 export interface AiContext {
   recordUsage: UsageSink;
   trendId: string | null;
   client?: Anthropic;
+  /** Models and research searches from the dashboard settings (defaults to the .env profile). */
+  settings?: Pick<CostSettings, "models" | "researchSearches">;
+}
+
+export function modelsFor(ctx: AiContext): CostSettings["models"] {
+  return ctx.settings?.models ?? defaultCosts().models;
+}
+
+/** Web searches per research call, kept between 1 and 5. */
+export function searchesFor(ctx: AiContext): number {
+  return Math.min(5, Math.max(1, Math.round(ctx.settings?.researchSearches ?? defaultCosts().researchSearches)));
 }
 
 export class AiRefusalError extends Error {

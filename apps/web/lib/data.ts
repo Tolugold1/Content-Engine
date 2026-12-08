@@ -1,5 +1,6 @@
 import { computeInsights, type Insights } from "@content-engine/core";
 import { getRepository, type DraftFilter } from "@content-engine/db";
+import { getSettingsView } from "@content-engine/services";
 import { connection } from "next/server";
 
 /**
@@ -36,3 +37,8 @@ export async function getInsights(days = 30): Promise<Insights & { days: number 
 }
 
 export const isSampleMode = () => getRepository().kind === "memory";
+
+export async function getSettings() {
+  await connection();
+  return getSettingsView();
+}

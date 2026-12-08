@@ -1,7 +1,6 @@
 import { Category, type RawItem } from "@content-engine/core";
 import { z } from "zod";
-import { MODELS } from "./client";
-import { runStructured, type AiContext } from "./run";
+import { modelsFor, runStructured, type AiContext } from "./run";
 
 export const TRIAGE_PROMPT_VERSION = "triage-v1";
 
@@ -41,7 +40,7 @@ export async function triageItems(ctx: AiContext, items: RawItem[], recentTitles
   const recent = recentTitles.length ? recentTitles.map((title) => `- ${title}`).join("\n") : "- (none)";
   const result = await runStructured(ctx, {
     stage: "triage",
-    model: MODELS.triage,
+    model: modelsFor(ctx).triage,
     promptVersion: TRIAGE_PROMPT_VERSION,
     effort: "low",
     system: SYSTEM,

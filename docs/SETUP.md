@@ -24,7 +24,7 @@ Leave a value empty and that feature is skipped (the health endpoints at `/api/h
 ## Supabase
 
 1. Create a project at supabase.com (free tier is enough).
-2. Open **SQL Editor**, paste the whole of `supabase/migrations/20261121000000_init.sql` and run it. (With the Supabase CLI: `supabase link` then `supabase db push`.)
+2. Open **SQL Editor** and run each file in `supabase/migrations/` in name order: paste the whole of `20261121000000_init.sql` and run it, then `20261208000000_app_settings.sql`. (With the Supabase CLI: `supabase link` then `supabase db push`.)
 3. **Project Settings → API**: copy the **Project URL** into `SUPABASE_URL` and the **service_role** key into `SUPABASE_SERVICE_ROLE_KEY`.
 
 The service-role key bypasses row-level security, so it must only ever live on the server (it does: nothing in the browser talks to Supabase). Every table has RLS on with no public policies.
@@ -101,6 +101,9 @@ Google Cloud console → enable **YouTube Data API v3** → **Credentials → AP
 
 Register at football-data.org (free tier), copy the token into `FOOTBALL_DATA_API_KEY`. Followed teams and competitions are in `packages/core/src/settings.ts`.
 
-## Brand and schedule
+## Brand, schedule and costs
 
-Brand voice, hashtag, posting times, daily quota, minimum score, news feeds and followed teams live in `packages/core/src/settings.ts`. Change them there; no other file needs editing.
+Brand voice, hashtag, posting times, news feeds and followed teams live in `packages/core/src/settings.ts`.
+Everything that changes the monthly bill (pause, videos per day, scan hours, sources, X reactions, models, web
+searches, metrics checks) is on the dashboard's **Settings** page and applies from the next scan, no restart needed.
+`COST_PROFILE` in `.env` only picks the starting preset until you first save there. See [COSTS.md](COSTS.md).

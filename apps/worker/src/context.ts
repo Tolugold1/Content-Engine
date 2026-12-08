@@ -1,15 +1,19 @@
 import type { AiContext } from "@content-engine/ai";
 import { env, isConfigured } from "@content-engine/config";
-import { SCHEDULE, type UsageRecord } from "@content-engine/core";
+import { SCHEDULE, type CostSettings, type UsageRecord } from "@content-engine/core";
 import { getRepository } from "@content-engine/db";
+import { getActiveCosts } from "@content-engine/services";
 import { getTelegram, type TelegramClient } from "@content-engine/telegram";
 
 /** Shared helpers for Inngest functions. Everything is resolved lazily so missing keys fail only the step that needs them. */
 
 export const repo = () => getRepository();
 
-export function aiContext(trendId: string | null): AiContext {
-  return { trendId, recordUsage: (record) => repo().recordUsage(record) };
+/** The dashboard settings in force for this run (read once per run, inside a step). */
+export const activeCosts = () => getActiveCosts(repo());
+
+export function aiContext(trendId: string | null, costs: CostSettings): AiContext {
+  return { trendId, recordUsage: (record) => repo().recordUsage(record), settings: costs };
 }
 
 export async function recordUsage(trendId: string | null, usage: Omit<UsageRecord, "trendId"> | null | undefined): Promise<void> {

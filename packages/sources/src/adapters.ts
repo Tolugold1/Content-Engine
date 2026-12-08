@@ -1,12 +1,13 @@
 import { env, isConfigured } from "@content-engine/config";
-import { SOURCES, UNIT_PRICES, type RawItem, type UsageRecord } from "@content-engine/core";
+import { SOURCES, UNIT_PRICES, type RawItem, type SourceKey, type UsageRecord } from "@content-engine/core";
 import { parseFeed, parseGoogleTrends } from "./feeds";
 import { fetchJson, fetchText, SourceError } from "./http";
 
-/** A trend source. Adapters never throw for "not configured"; they report it as skipped. */
+/** A trend source. It is skipped when switched off in Settings or when its API key is missing. */
 export interface SourceAdapter {
+  key: SourceKey;
   name: string;
-  enabled(): boolean;
+  configured(): boolean;
   fetch(): Promise<{ items: RawItem[]; usage?: Omit<UsageRecord, "trendId"> }>;
 }
 
@@ -31,8 +32,9 @@ function usage(stage: string, model: string, units: number, costUsd: number): Om
  * because the v2 trends payload has changed shape over time.
  */
 export const xTrends: SourceAdapter = {
+  key: "xTrends",
   name: "X trends (NG)",
-  enabled: () => isConfigured("xApi"),
+  configured: () => isConfigured("xApi"),
   async fetch() {
     const body = await fetchJson<{ data?: Array<Record<string, unknown>> }>(
       this.name,
@@ -51,8 +53,9 @@ export const xTrends: SourceAdapter = {
 };
 
 export const googleTrends: SourceAdapter = {
+  key: "googleTrends",
   name: "Google Trends NG",
-  enabled: () => true,
+  configured: () => true,
   async fetch() {
     const xml = await fetchText(this.name, `https://trends.google.com/trending/rss?geo=${SOURCES.googleTrendsGeo}`);
     return { items: parseGoogleTrends(xml) };
@@ -60,8 +63,9 @@ export const googleTrends: SourceAdapter = {
 };
 
 export const youtubePopular: SourceAdapter = {
+  key: "youtube",
   name: "YouTube most popular NG",
-  enabled: () => isConfigured("youtube"),
+  configured: () => isConfigured("youtube"),
   async fetch() {
     const params = new URLSearchParams({
       part: "snippet,statistics",
@@ -88,8 +92,9 @@ export const youtubePopular: SourceAdapter = {
 };
 
 export const newsFeeds: SourceAdapter = {
+  key: "newsFeeds",
   name: "News RSS",
-  enabled: () => SOURCES.feeds.length > 0,
+  configured: () => SOURCES.feeds.length > 0,
   async fetch() {
     const since = new Date(Date.now() - 24 * 3_600_000);
     const results = await Promise.allSettled(SOURCES.feeds.map(async (url) => parseFeed(await fetchText(this.name, url), url, since)));
@@ -111,8 +116,9 @@ interface FootballMatch {
 
 /** Matchday content is scheduled, not discovered: today's fixtures and fresh results for followed teams. */
 export const footballFixtures: SourceAdapter = {
+  key: "fixtures",
   name: "Fixtures feed",
-  enabled: () => isConfigured("football"),
+  configured: () => isConfigured("football"),
   async fetch() {
     const today = new Date().toISOString().slice(0, 10);
     const params = new URLSearchParams({ competitions: SOURCES.footballCompetitions.join(","), dateFrom: today, dateTo: today });

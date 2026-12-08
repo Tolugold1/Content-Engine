@@ -1,9 +1,9 @@
 import { readAnalyticsScreenshot } from "@content-engine/ai";
-import { PLATFORM_INFO, SCHEDULE, UNIT_PRICES, type Metrics, type Platform } from "@content-engine/core";
+import { PLATFORM_INFO, UNIT_PRICES, type Metrics, type Platform } from "@content-engine/core";
 import { events, inngest } from "@content-engine/services";
 import { xPostMetrics, youtubeVideoMetrics } from "@content-engine/sources";
 import { escapeHtml, metricsRequest } from "@content-engine/telegram";
-import { aiContext, recordUsage, repo, telegramOrNull } from "../context";
+import { activeCosts, aiContext, recordUsage, repo, telegramOrNull } from "../context";
 
 /** Platforms with free/cheap APIs are read automatically; the rest are read from screenshots. */
 const API_PLATFORMS: ReadonlySet<Platform> = new Set(["x", "youtube"]);
@@ -15,8 +15,9 @@ const API_PLATFORMS: ReadonlySet<Platform> = new Set(["x", "youtube"]);
 export const trackMetrics = inngest.createFunction(
   { id: "track-metrics", triggers: [events.draftPosted], idempotency: "event.data.draftId" },
   async ({ event, step }) => {
+    const checkpoints = await step.run("load-settings", async () => (await activeCosts()).metricsCheckpointHours);
     let waited = 0;
-    for (const hours of SCHEDULE.metricsCheckpointHours) {
+    for (const hours of [...checkpoints].sort((a, b) => a - b)) {
       const checkpoint = `${hours}h`;
       await step.sleep(`wait-${checkpoint}`, `${hours - waited}h`);
       waited = hours;
@@ -87,7 +88,10 @@ export const readScreenshot = inngest.createFunction(
       if (!draft) return { skipped: "Draft not found" };
       const file = await bot.client.downloadFile(event.data.fileId);
       const mediaType = file.path.endsWith(".png") ? "image/png" : file.path.endsWith(".webp") ? "image/webp" : "image/jpeg";
-      const reading = await readAnalyticsScreenshot(aiContext(draft.trend.id), { base64: file.bytes.toString("base64"), mediaType });
+      const reading = await readAnalyticsScreenshot(aiContext(draft.trend.id, await activeCosts()), {
+        base64: file.bytes.toString("base64"),
+        mediaType,
+      });
 
       const posted = draft.posts.map((post) => post.platform);
       if (!reading.readable || reading.platform === "unknown" || !posted.includes(reading.platform)) {

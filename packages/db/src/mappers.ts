@@ -1,4 +1,13 @@
-import { Draft, Trend, type ChatSession, type Evidence, type SourceHealth, type UsageRecord } from "@content-engine/core";
+import {
+  CostSettingsSchema,
+  Draft,
+  Trend,
+  type ChatSession,
+  type Evidence,
+  type SourceHealth,
+  type StoredSettings,
+  type UsageRecord,
+} from "@content-engine/core";
 
 /** Row shapes returned by PostgREST for the selects in supabase.ts. */
 export interface EvidenceRow {
@@ -189,6 +198,15 @@ export function toChatSession(row: Record<string, unknown>): ChatSession {
 
 export function toSourceHealth(row: Record<string, unknown>): SourceHealth {
   return { name: String(row.name), ok: Boolean(row.ok), note: String(row.note), checkedAt: String(row.checked_at) };
+}
+
+/** Validates stored settings so a bad row can never reach the pipeline. */
+export function toStoredSettings(row: Record<string, unknown>): StoredSettings {
+  return {
+    profile: row.profile as StoredSettings["profile"],
+    costs: CostSettingsSchema.parse(row.costs),
+    updatedAt: String(row.updated_at),
+  };
 }
 
 /** Strips characters that have meaning in PostgREST filter syntax. */

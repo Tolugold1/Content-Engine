@@ -1,5 +1,5 @@
 import { env, isConfigured } from "@content-engine/config";
-import { errorMessage, SOURCES, UNIT_PRICES, type RawItem, type Reaction, type UsageRecord } from "@content-engine/core";
+import { errorMessage, UNIT_PRICES, type CostSettings, type RawItem, type Reaction, type UsageRecord } from "@content-engine/core";
 import { ALL_SOURCES, type SourceAdapter } from "./adapters";
 import { fetchJson } from "./http";
 
@@ -13,11 +13,12 @@ export interface CollectResult {
   usage: Array<Omit<UsageRecord, "trendId">>;
 }
 
-/** Runs every adapter in parallel. A failing source is reported, never fatal. */
-export async function collectTrends(adapters: SourceAdapter[] = ALL_SOURCES): Promise<CollectResult> {
+/** Runs every switched-on adapter in parallel. A failing source is reported, never fatal. */
+export async function collectTrends(switches: CostSettings["sources"], adapters: SourceAdapter[] = ALL_SOURCES): Promise<CollectResult> {
   const results = await Promise.all(
     adapters.map(async (adapter) => {
-      if (!adapter.enabled()) return { adapter, items: [] as RawItem[], ok: true, note: "Not configured (skipped)" };
+      if (!switches[adapter.key]) return { adapter, items: [] as RawItem[], ok: true, note: "Off in Settings (skipped)" };
+      if (!adapter.configured()) return { adapter, items: [] as RawItem[], ok: true, note: "Not configured (skipped)" };
       try {
         const { items, usage } = await adapter.fetch();
         return { adapter, items, usage, ok: true, note: `${items.length} items` };
@@ -55,9 +56,10 @@ interface SearchResponse {
 /** Pulls the most relevant recent posts about a story (paid per post read). */
 export async function searchReactions(
   query: string,
-  max = SOURCES.reactionsPerStory,
+  max: number,
 ): Promise<{ reactions: Reaction[]; usage: Omit<UsageRecord, "trendId"> | null }> {
-  if (!isConfigured("xApi")) return { reactions: [], usage: null };
+  // Reactions are optional: no X key, or 0 reactions per story, means none are read (and none are paid for).
+  if (!isConfigured("xApi") || max <= 0) return { reactions: [], usage: null };
   const params = new URLSearchParams({
     query: `${query} -is:retweet`,
     max_results: String(Math.min(100, Math.max(10, max))),

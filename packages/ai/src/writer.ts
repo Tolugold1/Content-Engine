@@ -1,7 +1,6 @@
 import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
-import { MODELS } from "./client";
-import { runStructured, type AiContext } from "./run";
+import { modelsFor, runStructured, type AiContext } from "./run";
 
 export const WRITER_PROMPT_VERSION = "writer-v1";
 
@@ -103,7 +102,7 @@ export async function writeScript(ctx: AiContext, dossier: Dossier, feedback?: {
     : "";
   const script = await runStructured(ctx, {
     stage: feedback ? "script_revision" : "script",
-    model: MODELS.writer,
+    model: modelsFor(ctx).writer,
     promptVersion: WRITER_PROMPT_VERSION,
     effort: "medium",
     system: SYSTEM,

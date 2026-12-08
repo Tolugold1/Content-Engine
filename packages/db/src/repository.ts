@@ -10,6 +10,7 @@ import type {
   ReviewChannel,
   ReviewInput,
   SourceHealth,
+  StoredSettings,
   Tone,
   Trend,
   UsageRecord,
@@ -71,6 +72,10 @@ export interface Repository {
   reviewDraft(id: string, input: ReviewInput): Promise<Draft>;
   editCaption(id: string, platform: Platform, text: string, channel: ReviewChannel): Promise<Draft>;
   recordPost(id: string, platform: Platform, url: string, via?: "manual" | "api"): Promise<Draft>;
+
+  // Dashboard settings (single row; null until first saved)
+  getSettings(): Promise<StoredSettings | null>;
+  saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings>;
 
   // Telegram conversation state
   getChatSession(chatId: string): Promise<ChatSession | null>;

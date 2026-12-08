@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { domainOf } from "@content-engine/core";
-import { getClaude, MODELS } from "./client";
-import { fallbackOptions, recordClaudeUsage, type AiContext } from "./run";
+import { getClaude } from "./client";
+import { fallbackOptions, modelsFor, recordClaudeUsage, searchesFor, type AiContext } from "./run";
 
 export const RESEARCH_PROMPT_VERSION = "research-v1";
 
@@ -17,8 +17,8 @@ export interface ResearchResult {
   evidence: ResearchEvidence[];
 }
 
-const SYSTEM = `You are a fact-checker for a Nigerian news-and-gist video channel.
-Find reporting by news outlets about the story you are given. Search at most three times.
+const systemPrompt = (searches: number) => `You are a fact-checker for a Nigerian news-and-gist video channel.
+Find reporting by news outlets about the story you are given. Search at most ${searches} times.
 Prefer established Nigerian and international outlets. Social media posts, forums and anonymous blogs are not sources.
 Write one short sentence per distinct fact you could verify and cite the source for each.
 If you cannot find reporting, say so plainly. Never guess.`;
@@ -31,6 +31,8 @@ const MAX_CONTINUATIONS = 2;
  */
 export async function researchStory(ctx: AiContext, story: { title: string; summary: string }): Promise<ResearchResult> {
   const client = ctx.client ?? getClaude();
+  const model = modelsFor(ctx).research;
+  const searches = searchesFor(ctx);
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
     { role: "user", content: `Story: ${story.title}\n${story.summary}\n\nWhat can be verified, and by which outlets?` },
   ];
@@ -39,17 +41,17 @@ export async function researchStory(ctx: AiContext, story: { title: string; summ
   for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
     const startedAt = Date.now();
     const response = await client.beta.messages.create({
-      model: MODELS.research,
+      model,
       max_tokens: 8_000,
-      system: SYSTEM,
+      system: systemPrompt(searches),
       messages,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 3 }],
+      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: searches }],
       output_config: { effort: "medium" },
-      ...fallbackOptions(MODELS.research),
+      ...fallbackOptions(model),
     });
     await recordClaudeUsage(ctx, {
       stage: "research",
-      model: MODELS.research,
+      model,
       promptVersion: RESEARCH_PROMPT_VERSION,
       usage: response.usage,
       startedAt,

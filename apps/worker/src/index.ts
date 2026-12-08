@@ -21,7 +21,14 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "worker", functions: functions.length, features: featureStatus() }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        service: "worker",
+        functions: functions.length,
+        features: featureStatus(),
+      }),
+    );
     return;
   }
   if (url.pathname.startsWith("/api/inngest")) {
@@ -38,6 +45,7 @@ server.headersTimeout = 15 * 60_000 + 1_000;
 const port = env().WORKER_PORT;
 server.listen(port, () => {
   console.log(`[worker] listening on :${port} (Inngest endpoint /api/inngest, ${functions.length} functions)`);
+  console.log("[worker] running costs come from the dashboard's Settings page, read at the start of every run");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

@@ -18,6 +18,8 @@ approval. Nothing is published without a human decision.
 - **Review anywhere**: Telegram buttons and the dashboard share one set of rules and one database row; the first
   decision wins. Approval sends a posting kit with captions sized per platform.
 - **Private by design**: single-owner sign-in (Supabase Auth); only your email can sign up, once, with a server-side code.
+- **Cost control from the dashboard**: pause, videos per day, scan hours, sources, models per stage and X reads, with a
+  live monthly estimate; the worker picks up changes on its next run.
 - **Learning loop**: post links, metrics at 24h/72h (APIs or screenshot reading), cost per video, first-pass approval
   rate and predicted-vs-actual virality on the Insights page. An eval suite gates prompt changes in CI.
 
@@ -48,7 +50,8 @@ Vitest · GitHub Actions · Docker + Caddy.
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md): components, pipeline, review model, API, data model
-- [Setup](docs/SETUP.md): every key, where to get it, what it costs
+- [Setup](docs/SETUP.md): every key and where to get it
+- [Costs](docs/COSTS.md): what to subscribe to, monthly cost, and the settings that control it
 - [Testing](docs/TESTING.md): automated checks and the manual test checklist
 - [Deploy](docs/DEPLOY.md): one VPS with Docker Compose
 

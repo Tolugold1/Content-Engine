@@ -1,6 +1,7 @@
 /**
- * Engine settings for the Golden Gist brand. Everything a non-developer may
- * want to tune lives here: brand voice, schedule, sources and thresholds.
+ * Engine settings for the Golden Gist brand: brand voice, schedule and sources.
+ * Settings that change the monthly bill live in costs.ts and are edited from
+ * the dashboard's Settings page.
  */
 export const BRAND = {
   name: "Tolugold",
@@ -18,16 +19,9 @@ export const BRAND = {
 
 export const SCHEDULE = {
   timezone: "Africa/Lagos",
-  /** Trend scan, in the timezone above. */
-  scanCron: "TZ=Africa/Lagos 5 7-23 * * *",
-  maxDraftsPerDay: 3,
-  /** Minimum first-pass virality score (1-10) for a story to get a draft. */
-  minScore: 7,
   /** Suggested posting times (HH:mm, local). */
   postingSlots: ["12:30", "18:30", "21:00"],
   reviewReminderAfter: "3h",
-  /** Hours after the first post at which performance is checked. */
-  metricsCheckpointHours: [24, 72],
 } as const;
 
 export const SOURCES = {
@@ -47,7 +41,6 @@ export const SOURCES = {
   /** football-data.org competition codes (free tier) and teams worth a Matchday Hype video. */
   footballCompetitions: ["PL", "CL"],
   followedTeams: ["Arsenal", "Chelsea", "Manchester United", "Manchester City", "Liverpool", "Real Madrid", "Barcelona"],
-  reactionsPerStory: 30,
 } as const;
 
 /** Quick reasons offered when rejecting, on Telegram and on the dashboard. */

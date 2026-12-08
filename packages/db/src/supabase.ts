@@ -12,6 +12,7 @@ import {
   type ReviewChannel,
   type ReviewInput,
   type SourceHealth,
+  type StoredSettings,
   type UsageRecord,
 } from "@content-engine/core";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -23,6 +24,7 @@ import {
   toDraft,
   toEvidence,
   toSourceHealth,
+  toStoredSettings,
   toTrend,
   toUsage,
   type DraftRow,
@@ -252,6 +254,23 @@ export class SupabaseRepository implements Repository {
     const post = next.posts.find((item) => item.platform === platform);
     await this.rpc("record_post", { p_draft_id: id, p_platform: platform, p_url: post?.url ?? url, p_via: via });
     return this.require(id);
+  }
+
+  async getSettings(): Promise<StoredSettings | null> {
+    const row = unwrap(await this.db.from("app_settings").select("*").eq("id", 1).maybeSingle(), "getSettings");
+    return row ? toStoredSettings(row) : null;
+  }
+
+  async saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings> {
+    const row = unwrap(
+      await this.db
+        .from("app_settings")
+        .upsert({ id: 1, profile: settings.profile, costs: settings.costs, updated_at: new Date().toISOString() })
+        .select()
+        .single(),
+      "saveSettings",
+    ) as Record<string, unknown>;
+    return toStoredSettings(row);
   }
 
   async getChatSession(chatId: string): Promise<ChatSession | null> {

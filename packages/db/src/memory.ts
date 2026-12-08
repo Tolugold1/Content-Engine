@@ -11,6 +11,7 @@ import {
   type Platform,
   type ReviewChannel,
   type SourceHealth,
+  type StoredSettings,
   type Trend,
   type UsageRecord,
 } from "@content-engine/core";
@@ -24,6 +25,7 @@ interface MemoryState {
   usage: Array<UsageRecord & { at: string }>;
   sessions: Map<string, ChatSession>;
   health: Map<string, SourceHealth>;
+  settings: StoredSettings | null;
 }
 
 const now = () => new Date().toISOString();
@@ -41,6 +43,7 @@ export class MemoryRepository implements Repository {
       usage: [],
       sessions: new Map(),
       health: new Map(),
+      settings: null,
     };
   }
 
@@ -186,6 +189,15 @@ export class MemoryRepository implements Repository {
 
   async recordPost(id: string, platform: Platform, url: string, via: "manual" | "api" = "manual"): Promise<Draft> {
     return this.update(id, (draft) => markPosted(draft, platform, url, now(), via));
+  }
+
+  async getSettings(): Promise<StoredSettings | null> {
+    return this.state.settings ? structuredClone(this.state.settings) : null;
+  }
+
+  async saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings> {
+    this.state.settings = { ...structuredClone(settings), updatedAt: now() };
+    return structuredClone(this.state.settings);
   }
 
   async getChatSession(chatId: string): Promise<ChatSession | null> {
