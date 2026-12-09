@@ -23,6 +23,14 @@ const EnvSchema = z.object({
   ELEVENLABS_VOICE_ID: optional,
   ELEVENLABS_MODEL_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("eleven_multilingual_v2")),
 
+  /** Voice tuning. Higher stability and lower style give a steadier, more even delivery. */
+  ELEVENLABS_STABILITY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(1).default(0.65)),
+  ELEVENLABS_SIMILARITY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(1).default(0.8)),
+  ELEVENLABS_STYLE: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(1).default(0.1)),
+
+  /** Optional free stock photos for generic scenes (pexels.com/api). */
+  PEXELS_API_KEY: optional,
+
   X_BEARER_TOKEN: optional,
   YOUTUBE_API_KEY: optional,
   FOOTBALL_DATA_API_KEY: optional,

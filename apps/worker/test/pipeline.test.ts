@@ -42,7 +42,7 @@ describe("draft assembly", () => {
         title: "A very good title",
         hook: "Hook",
         tone: "comedy",
-        scenes: [{ text: "One", visual: "Kinetic title", durationSec: 3 }],
+        scenes: [{ text: "One", visual: "Kinetic title", imageQuery: "Derby", durationSec: 3 }],
         captions: { tiktok: "t", instagram: "i", youtube: "y".repeat(140), x: "x".repeat(400), facebook: "f" },
         hashtags: ["NaijaGist"],
         engagementQuestion: "Q?",

@@ -41,6 +41,7 @@ export function toNewDraft(input: {
       index,
       text: scene.text,
       visual: scene.visual,
+      ...(scene.imageQuery?.trim() ? { imageQuery: scene.imageQuery.trim() } : {}),
       durationSec: Math.max(1, scene.durationSec),
     })),
     captions,

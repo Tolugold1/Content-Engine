@@ -10,9 +10,17 @@ export interface TimedWord {
   end: number;
 }
 
+export interface SceneImage {
+  url: string;
+  /** Attribution the photo licence asks for, shown small on screen. */
+  credit: string;
+}
+
 export interface VideoScene {
   text: string;
   visual: string;
+  /** A real photo behind the scene, when one was found. */
+  image?: SceneImage | null;
   start: number;
   end: number;
 }

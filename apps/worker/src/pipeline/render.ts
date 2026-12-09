@@ -1,6 +1,14 @@
 import type { Draft } from "@content-engine/core";
 import { BRAND } from "@content-engine/core";
-import { buildNarration, getStorage, mediaKeys, rangeTimings, synthesizeVoice, wordsFromAlignment } from "@content-engine/media";
+import {
+  buildNarration,
+  findVisual,
+  getStorage,
+  mediaKeys,
+  rangeTimings,
+  synthesizeVoice,
+  wordsFromAlignment,
+} from "@content-engine/media";
 import { renderStillFile, renderVideoFile } from "@content-engine/video";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,15 +36,43 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
     return { key, scenes: timings.slice(0, -1), outro: timings.at(-1)!, words: wordsFromAlignment(result.alignment) };
   });
 
-  await progress(step, jobId, "Rendering the video");
-  const media = await step.run("render", async () => {
+  await progress(step, jobId, "Finding photos for each scene");
+  const photos = await step.run("photos", async () => {
+    const found: Array<{ scene: number; key: string; credit: string }> = [];
+    for (const [index, scene] of draft.scenes.entries()) {
+      if (!scene.imageQuery) continue;
+      const visual = await findVisual(scene.imageQuery);
+      if (!visual) continue;
+      const key = mediaKeys.visual(draft.id, index);
+      await getStorage().put(key, visual.bytes, visual.contentType);
+      found.push({ scene: index, key, credit: visual.credit });
+    }
+    await repo().addTimelineEvent(
+      draft.id,
+      "photos",
+      `${found.length} of ${draft.scenes.filter((scene) => scene.imageQuery).length} found`,
+    );
+    return found;
+  });
+
+  /** Props with fresh signed links; long renders on a slow machine can outlive a short link. */
+  const buildProps = async () => {
     const storage = getStorage();
-    const audioUrl = await storage.signedUrl(voice.key, { expiresInSeconds: 3_600 });
-    const props = buildVideoProps(draft, voice, audioUrl);
+    const expiresInSeconds = 6 * 3_600;
+    const props = buildVideoProps(draft, voice, await storage.signedUrl(voice.key, { expiresInSeconds }));
+    for (const photo of photos) {
+      const scene = props.scenes[photo.scene];
+      if (scene) scene.image = { url: await storage.signedUrl(photo.key, { expiresInSeconds }), credit: photo.credit };
+    }
+    return props;
+  };
+
+  await progress(step, jobId, "Rendering the video");
+  const video = await step.run("render-video", async () => {
+    const props = await buildProps();
     const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
     try {
       const videoPath = path.join(dir, "video.mp4");
-      const stillPath = path.join(dir, "still.png");
       let reported = 0;
       await renderVideoFile(props, videoPath, {
         ...renderOptions(),
@@ -49,14 +85,27 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
             .catch(() => undefined);
         },
       });
-      await renderStillFile(props, stillPath, renderOptions());
-      await storage.put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
-      await storage.put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
-      return { video: mediaKeys.video(draft.id), still: mediaKeys.still(draft.id), durationSec: props.durationSec };
+      await getStorage().put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
+      return { video: mediaKeys.video(draft.id), durationSec: props.durationSec };
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  await progress(step, jobId, "Making the cover image");
+  const still = await step.run("render-still", async () => {
+    const props = await buildProps();
+    const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
+    try {
+      const stillPath = path.join(dir, "still.png");
+      await renderStillFile(props, stillPath, renderOptions());
+      await getStorage().put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
+      return { still: mediaKeys.still(draft.id) };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  const media = { ...video, ...still };
 
   await step.run("mark-ready", () =>
     repo().transitionDraft(draft.id, {

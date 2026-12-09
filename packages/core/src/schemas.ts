@@ -55,6 +55,8 @@ export const Scene = z.object({
   index: z.number().int(),
   text: z.string(),
   visual: z.string(),
+  /** What to search for a real photo behind this scene, e.g. "Tyson Fury". Empty or absent: no photo. */
+  imageQuery: z.string().optional(),
   durationSec: z.number().positive(),
 });
 export type Scene = z.infer<typeof Scene>;
