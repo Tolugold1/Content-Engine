@@ -147,11 +147,22 @@ step by step.
 
 ## Photos in videos
 
-The writer gives each scene an `imageQuery` (the person, team or place discussed). The worker's `photos` step looks each
-one up on Wikimedia Commons (open licences only: CC0, public domain, CC BY, CC BY-SA; non-commercial, no-derivatives and
+The writer gives each scene an `imageQuery` (the person, team or place discussed). The worker's `photos` step finds one photo
+per ~2.5 seconds of narration (at most 3) so the video cuts between them. It looks each one up on Wikimedia Commons (a file
+must name the subject, so a search for a boxer cannot return a shirt logo) (open licences only: CC0, public domain, CC BY, CC BY-SA; non-commercial, no-derivatives and
 fair-use files are skipped) and then on Pexels if `PEXELS_API_KEY` is set, stores the picture in R2 under
 `drafts/<id>/visual-<n>.jpg`, and passes signed links to Remotion. Each photo gets a slow zoom, dark gradients so text
 stays readable, and its licence credit on screen. A scene with no photo found simply keeps the text layout. Rendering is
 split into `render-video` and `render-still` steps so a failure in one never repeats the other.
 
 Not included: video clips and news-agency photos. Their licences do not allow automated reuse.
+
+## Verification before spending
+
+The scout reads about eighteen news feeds (Nigerian outlets, BBC, Al Jazeera, Google News Nigeria) alongside X trends,
+Google Trends and YouTube. X is a signal and a source of reactions, never proof. Before a story gets reactions, research,
+voice or video, `produce-draft` runs a `verify-story` step: it searches Google News (free) for the story, counts the
+distinct publishers across the scout's own feed items and the search results, and stops the run when fewer than
+`MIN_VERIFIED_OUTLETS` (default 2) report it. Scheduled fixtures from the official football feed are exempt. A skipped
+story shows in the Activity panel as "Skipped, not verified" with the outlets found, and costs nothing. The articles
+found become evidence for the claim checker.

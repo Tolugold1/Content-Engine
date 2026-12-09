@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickWikimediaImage } from "./visuals";
+import { pickWikimediaImages } from "./visuals";
 
 const page = (title: string, licence: string, width = 1200, mime = "image/jpeg", nonFree = false) => ({
   title,
@@ -19,25 +19,35 @@ const page = (title: string, licence: string, width = 1200, mime = "image/jpeg",
   ],
 });
 
-describe("pickWikimediaImage", () => {
+describe("pickWikimediaImages", () => {
   it("skips non-commercial, fair-use, tiny and non-photo files and credits the first open one", () => {
-    const picked = pickWikimediaImage([
-      page("a.jpg", "CC BY-NC 4.0"),
-      page("b.jpg", "Fair use", 1200, "image/jpeg", true),
-      page("c.jpg", "CC BY 4.0", 300),
-      page("d.svg", "CC BY 4.0", 1200, "image/svg+xml"),
-      page("e.jpg", "CC BY-SA 4.0"),
+    const picked = pickWikimediaImages(
+      [
+        page("File:Tyson Fury a.jpg", "CC BY-NC 4.0"),
+        page("File:Tyson Fury b.jpg", "Fair use", 1200, "image/jpeg", true),
+        page("File:Tyson Fury c.jpg", "CC BY 4.0", 300),
+        page("File:Tyson Fury d.svg", "CC BY 4.0", 1200, "image/svg+xml"),
+        page("File:Tyson Fury e.jpg", "CC BY-SA 4.0"),
+      ],
+      "Tyson Fury",
+    );
+    expect(picked).toEqual([
+      { url: "https://upload.wikimedia.org/thumb/File:Tyson Fury e.jpg", credit: "Photo: Jane Doe / Wikimedia Commons (CC BY-SA 4.0)" },
     ]);
-    expect(picked).toEqual({
-      url: "https://upload.wikimedia.org/thumb/e.jpg",
-      credit: "Photo: Jane Doe / Wikimedia Commons (CC BY-SA 4.0)",
-    });
   });
 
-  it("accepts public domain and CC0, and returns null when nothing qualifies", () => {
-    expect(pickWikimediaImage([page("p.jpg", "Public domain")])).not.toBeNull();
-    expect(pickWikimediaImage([page("z.jpg", "CC0")])).not.toBeNull();
-    expect(pickWikimediaImage([page("n.jpg", "CC BY-ND 2.0")])).toBeNull();
-    expect(pickWikimediaImage([])).toBeNull();
+  it("only returns photos that name the subject, so a search never brings back an unrelated logo", () => {
+    const pages = [page("File:Adidas logo on shirt.jpg", "CC BY 4.0"), page("File:Anthony Joshua 2018.jpg", "CC BY 2.0")];
+    expect(pickWikimediaImages(pages, "Anthony Joshua").map((item) => item.url)).toEqual([
+      "https://upload.wikimedia.org/thumb/File:Anthony Joshua 2018.jpg",
+    ]);
+    expect(pickWikimediaImages(pages, "Eagles Super")).toEqual([]);
+  });
+
+  it("returns several different photos for cuts, up to the limit, and accepts public domain and CC0", () => {
+    const pages = [page("File:Joshua 1.jpg", "CC0"), page("File:Joshua 2.jpg", "Public domain"), page("File:Joshua 3.jpg", "CC BY 4.0")];
+    expect(pickWikimediaImages(pages, "Joshua", 2)).toHaveLength(2);
+    expect(pickWikimediaImages([page("File:Joshua n.jpg", "CC BY-ND 2.0")], "Joshua")).toEqual([]);
+    expect(pickWikimediaImages([], "Joshua")).toEqual([]);
   });
 });

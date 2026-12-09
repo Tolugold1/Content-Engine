@@ -9,7 +9,7 @@ vi.mock("@content-engine/media", () => ({
   rangeTimings: vi.fn(),
   synthesizeVoice: vi.fn(),
   wordsFromAlignment: vi.fn(),
-  findVisual: vi.fn(),
+  findVisuals: vi.fn(),
 }));
 vi.mock("@content-engine/video", () => ({ renderVideoFile: vi.fn(), renderStillFile: vi.fn() }));
 

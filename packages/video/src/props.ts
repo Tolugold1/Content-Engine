@@ -19,8 +19,8 @@ export interface SceneImage {
 export interface VideoScene {
   text: string;
   visual: string;
-  /** A real photo behind the scene, when one was found. */
-  image?: SceneImage | null;
+  /** Real photos behind the scene; with more than one, the video cuts between them. */
+  images?: SceneImage[];
   start: number;
   end: number;
 }

@@ -98,7 +98,7 @@ export const newsFeeds: SourceAdapter = {
   async fetch() {
     const since = new Date(Date.now() - 24 * 3_600_000);
     const results = await Promise.allSettled(SOURCES.feeds.map(async (url) => parseFeed(await fetchText(this.name, url), url, since)));
-    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value.slice(0, 15) : []));
+    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value.slice(0, 25) : []));
     const failed = results.filter((result) => result.status === "rejected").length;
     if (items.length === 0 && failed > 0) throw new SourceError(this.name, `all ${failed} feeds failed`);
     return { items };

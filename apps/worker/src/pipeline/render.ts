@@ -2,7 +2,7 @@ import type { Draft } from "@content-engine/core";
 import { BRAND } from "@content-engine/core";
 import {
   buildNarration,
-  findVisual,
+  findVisuals,
   getStorage,
   mediaKeys,
   rangeTimings,
@@ -39,20 +39,24 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
 
   await progress(step, jobId, "Finding photos for each scene");
   const photos = await step.run("photos", async () => {
-    const found: Array<{ scene: number; key: string; credit: string }> = [];
+    const found: Array<{ scene: number; n: number; key: string; credit: string }> = [];
+    let wanted = 0;
     for (const [index, scene] of draft.scenes.entries()) {
       if (!scene.imageQuery) continue;
-      const visual = await findVisual(scene.imageQuery);
-      if (!visual) continue;
-      const key = mediaKeys.visual(draft.id, index);
-      await getStorage().put(key, visual.bytes, visual.contentType);
-      found.push({ scene: index, key, credit: visual.credit });
+      // One photo per ~2.5 seconds of narration (at most 3), so the video keeps cutting.
+      const range = voice.scenes[index];
+      const seconds = range ? range.end - range.start : scene.durationSec;
+      const count = Math.min(3, Math.max(1, Math.round(seconds / 2.5)));
+      wanted += 1;
+      const visuals = await findVisuals(scene.imageQuery, count);
+      for (const [n, visual] of visuals.entries()) {
+        const key = mediaKeys.visual(draft.id, index, n);
+        await getStorage().put(key, visual.bytes, visual.contentType);
+        found.push({ scene: index, n, key, credit: visual.credit });
+      }
     }
-    await repo().addTimelineEvent(
-      draft.id,
-      "photos",
-      `${found.length} of ${draft.scenes.filter((scene) => scene.imageQuery).length} found`,
-    );
+    const scenesWithPhotos = new Set(found.map((photo) => photo.scene)).size;
+    await repo().addTimelineEvent(draft.id, "photos", `${found.length} photos for ${scenesWithPhotos} of ${wanted} scenes`);
     return found;
   });
 
@@ -63,12 +67,13 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
   const buildProps = async () => {
     const storage = getStorage();
     const files: Record<string, Buffer> = { "voice.mp3": await storage.get(voice.key) };
-    for (const photo of photos) files[`visual-${photo.scene}.jpg`] = await storage.get(photo.key);
+    for (const photo of photos) files[`visual-${photo.scene}-${photo.n}.jpg`] = await storage.get(photo.key);
     const assets = await serveAssets(files);
     const props = buildVideoProps(draft, voice, assets.url("voice.mp3"));
     for (const photo of photos) {
       const scene = props.scenes[photo.scene];
-      if (scene) scene.image = { url: assets.url(`visual-${photo.scene}.jpg`), credit: photo.credit };
+      if (scene)
+        scene.images = [...(scene.images ?? []), { url: assets.url(`visual-${photo.scene}-${photo.n}.jpg`), credit: photo.credit }];
     }
     return { props, close: assets.close };
   };
