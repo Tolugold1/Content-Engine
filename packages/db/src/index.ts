@@ -13,14 +13,14 @@ const holder = globalThis as unknown as { __contentEngineRepository?: Repository
 
 /**
  * The process-wide repository: Supabase when configured, otherwise an
- * in-memory store seeded with fictional sample drafts (dashboard preview only).
+ * empty in-memory store. Fictional sample drafts appear only when DASHBOARD_DEMO=1.
  */
 export function getRepository(): Repository {
   if (!holder.__contentEngineRepository) {
     const values = env();
     holder.__contentEngineRepository = isConfigured("database")
       ? new SupabaseRepository(values.SUPABASE_URL!, values.SUPABASE_SERVICE_ROLE_KEY!)
-      : new MemoryRepository();
+      : new MemoryRepository({ seed: process.env.DASHBOARD_DEMO === "1" });
   }
   return holder.__contentEngineRepository;
 }

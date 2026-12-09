@@ -49,7 +49,7 @@ feeds).
 git clone https://github.com/Tolugold1/Content-Engine.git
 cd Content-Engine
 pnpm install
-pnpm dev               # http://localhost:3000, sample data, sign-in off
+DASHBOARD_DEMO=1 pnpm dev   # optional preview: sample data, sign-in off (skip this if you will use real keys)
 ```
 
 If the dashboard opens with sample drafts, the code works. Stop it (Ctrl+C) and continue.
