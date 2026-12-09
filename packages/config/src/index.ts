@@ -44,6 +44,8 @@ const EnvSchema = z.object({
 
   REMOTION_BROWSER_EXECUTABLE: optional,
   REMOTION_LICENSE_KEY: optional,
+  /** Frames rendered at once. Each is a Chrome tab (~0.5 GB), so keep it low on small machines. */
+  RENDER_CONCURRENCY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(16).default(2)),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

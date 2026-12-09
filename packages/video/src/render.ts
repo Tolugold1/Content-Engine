@@ -7,6 +7,8 @@ export interface RenderOptions {
   /** Path to Chrome/Chromium; omit to let Remotion download its own headless shell. */
   browserExecutable?: string | null;
   licenseKey?: string | null;
+  /** Frames rendered at once; defaults to 2. */
+  concurrency?: number;
   onProgress?: (progress: number) => void;
 }
 
@@ -33,7 +35,7 @@ export async function renderVideoFile(props: VideoProps, outputLocation: string,
     inputProps,
     browserExecutable,
     licenseKey: options.licenseKey ?? null,
-    concurrency: 2,
+    concurrency: options.concurrency ?? 2,
     onProgress: ({ progress }) => options.onProgress?.(progress),
   });
 }

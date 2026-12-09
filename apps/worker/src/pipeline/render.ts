@@ -37,7 +37,18 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
     try {
       const videoPath = path.join(dir, "video.mp4");
       const stillPath = path.join(dir, "still.png");
-      await renderVideoFile(props, videoPath, renderOptions());
+      let reported = 0;
+      await renderVideoFile(props, videoPath, {
+        ...renderOptions(),
+        onProgress: (fraction) => {
+          const percent = Math.floor((fraction * 100) / 10) * 10; // every 10%
+          if (percent <= reported) return;
+          reported = percent;
+          void repo()
+            .updateJob(jobId, { step: `Rendering the video (${percent}%)` })
+            .catch(() => undefined);
+        },
+      });
       await renderStillFile(props, stillPath, renderOptions());
       await storage.put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
       await storage.put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
