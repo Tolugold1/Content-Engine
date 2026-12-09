@@ -167,6 +167,7 @@ Which model runs each step is chosen on the dashboard's Settings page later, not
 | `YOUTUBE_API_KEY`             | step 9 or empty          | same                               | Optional, free                                         |
 | `FOOTBALL_DATA_API_KEY`       | step 9 or empty          | same                               | Optional, free                                         |
 | `REMOTION_BROWSER_EXECUTABLE` | empty                    | empty                              | Remotion brings its own browser                        |
+| `RENDER_CONCURRENCY`          | 2                        | half the CPU cores                 | Frames rendered at once, about 0.5 GB RAM each         |
 | `REMOTION_LICENSE_KEY`        | empty                    | empty                              | Only for companies over 3 people                       |
 
 Never commit `.env` or `apps/web/.env.local`; both are git-ignored.

@@ -27,7 +27,11 @@ export function telegramOrNull(): { client: TelegramClient; chatId: string } | n
 
 export function renderOptions() {
   const values = env();
-  return { browserExecutable: values.REMOTION_BROWSER_EXECUTABLE ?? null, licenseKey: values.REMOTION_LICENSE_KEY ?? null };
+  return {
+    browserExecutable: values.REMOTION_BROWSER_EXECUTABLE ?? null,
+    licenseKey: values.REMOTION_LICENSE_KEY ?? null,
+    concurrency: values.RENDER_CONCURRENCY,
+  };
 }
 
 export function localTime(iso: string): string {
