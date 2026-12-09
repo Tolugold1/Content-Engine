@@ -1,8 +1,9 @@
 "use client";
 
 import { isStalled, type Job } from "@content-engine/core";
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { timeAgo } from "@/lib/format";
 import { useActivity } from "./activity-provider";
 
@@ -10,7 +11,28 @@ const KIND_LABEL: Record<Job["kind"], string> = { scan: "Scan", draft: "Video", 
 
 /** What the engine is doing right now and what just happened, live. */
 export function ActivityPanel() {
-  const { jobs } = useActivity();
+  const { jobs, nudge } = useActivity();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Stop (POST) or clear (DELETE) a job, then refresh the list straight away. */
+  async function act(job: Job, action: "stop" | "remove") {
+    setBusy(job.id);
+    setError(null);
+    try {
+      const response =
+        action === "stop"
+          ? await fetch(`/api/jobs/${job.id}/stop`, { method: "POST" })
+          : await fetch(`/api/jobs/${job.id}`, { method: "DELETE" });
+      if (!response.ok)
+        setError(((await response.json().catch(() => ({}))) as { detail?: string }).detail ?? "That did not work. Try again.");
+    } catch {
+      setError("Could not reach the dashboard. Try again.");
+    } finally {
+      setBusy(null);
+      nudge();
+    }
+  }
   const shown = jobs.slice(0, 8);
 
   return (
@@ -18,6 +40,11 @@ export function ActivityPanel() {
       <h2 id="activity-heading" className="font-display text-xl font-bold text-white">
         Activity
       </h2>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-bad">
+          {error}
+        </p>
+      )}
       {shown.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Nothing has run in the last 24 hours. Press Scan now to start one.</p>
       ) : (
@@ -34,11 +61,35 @@ export function ActivityPanel() {
               </div>
               <div className="shrink-0 text-right text-xs text-faint">
                 <p>{timeAgo(job.updatedAt)}</p>
-                {job.draftId && (
-                  <Link href={`/drafts/${job.draftId}`} className="text-gold hover:underline">
-                    {job.status === "failed" ? "Open to retry" : "Open"}
-                  </Link>
-                )}
+                <div className="mt-0.5 flex items-center justify-end gap-3">
+                  {job.draftId && (
+                    <Link href={`/drafts/${job.draftId}`} className="text-gold hover:underline">
+                      {job.status === "failed" ? "Open to retry" : "Open"}
+                    </Link>
+                  )}
+                  {job.status === "running" ? (
+                    <button
+                      type="button"
+                      disabled={busy === job.id}
+                      onClick={() => void act(job, "stop")}
+                      className="inline-flex items-center gap-1 text-bad hover:underline disabled:opacity-50"
+                    >
+                      <Square className="h-3 w-3" aria-hidden />
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy === job.id}
+                      onClick={() => void act(job, "remove")}
+                      aria-label={`Delete ${job.title}`}
+                      className="inline-flex items-center gap-1 text-muted hover:text-bad disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden />
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
             </li>
           ))}

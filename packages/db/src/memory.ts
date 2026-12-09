@@ -239,6 +239,25 @@ export class MemoryRepository implements Repository {
     return toPublicJob(job);
   }
 
+  async getJob(id: string): Promise<Job | null> {
+    const job = this.state.jobs.find((item) => item.id === id);
+    return job ? toPublicJob(job) : null;
+  }
+
+  async stopJob(id: string, note: string): Promise<Job | null> {
+    const job = this.state.jobs.find((item) => item.id === id && item.status === "running");
+    if (!job) return null;
+    Object.assign(job, { status: "failed", note, updatedAt: now() });
+    return toPublicJob(job);
+  }
+
+  async deleteJob(id: string): Promise<boolean> {
+    const index = this.state.jobs.findIndex((item) => item.id === id && item.status !== "running");
+    if (index < 0) return false;
+    this.state.jobs.splice(index, 1);
+    return true;
+  }
+
   async listJobs(since: string, limit = 30): Promise<Job[]> {
     return [...this.state.jobs]
       .reverse() // newest first (jobs are appended in start order)

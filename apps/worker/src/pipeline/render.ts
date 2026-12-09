@@ -9,7 +9,7 @@ import {
   synthesizeVoice,
   wordsFromAlignment,
 } from "@content-engine/media";
-import { renderStillFile, renderVideoFile } from "@content-engine/video";
+import { makeCancelSignal, renderStillFile, renderVideoFile } from "@content-engine/video";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -71,11 +71,21 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
   const video = await step.run("render-video", async () => {
     const props = await buildProps();
     const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
+    let watcher: ReturnType<typeof setInterval> | undefined;
     try {
       const videoPath = path.join(dir, "video.mp4");
       let reported = 0;
+      // "Stop" on the dashboard marks the job failed; abort the render when we see it.
+      const { cancelSignal, cancel } = makeCancelSignal();
+      watcher = setInterval(() => {
+        void repo()
+          .getJob(jobId)
+          .then((job) => job?.status === "failed" && cancel())
+          .catch(() => undefined);
+      }, 5_000);
       await renderVideoFile(props, videoPath, {
         ...renderOptions(),
+        cancelSignal,
         onProgress: (fraction) => {
           const percent = Math.floor((fraction * 100) / 10) * 10; // every 10%
           if (percent <= reported) return;
@@ -85,9 +95,11 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
             .catch(() => undefined);
         },
       });
+      clearInterval(watcher);
       await getStorage().put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
       return { video: mediaKeys.video(draft.id), durationSec: props.durationSec };
     } finally {
+      clearInterval(watcher);
       await rm(dir, { recursive: true, force: true });
     }
   });

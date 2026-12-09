@@ -85,6 +85,11 @@ export interface Repository {
   updateJob(id: string, patch: JobPatch): Promise<void>;
   /** Marks the job started by this Inngest run as failed; null when no such running job exists. */
   failJobByRun(runId: string, note: string): Promise<Job | null>;
+  getJob(id: string): Promise<Job | null>;
+  /** Marks a running job failed with `note` (a stop request); null when it is not running. */
+  stopJob(id: string, note: string): Promise<Job | null>;
+  /** Removes a finished or failed job from the activity list; false when missing or still running. */
+  deleteJob(id: string): Promise<boolean>;
   /** Newest first, only jobs started at or after `since`. */
   listJobs(since: string, limit?: number): Promise<Job[]>;
 

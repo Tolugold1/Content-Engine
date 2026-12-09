@@ -1,5 +1,5 @@
 import { bundle } from "@remotion/bundler";
-import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
+import { renderMedia, renderStill, selectComposition, type CancelSignal } from "@remotion/renderer";
 import { fileURLToPath } from "node:url";
 import type { VideoProps } from "./props";
 
@@ -9,6 +9,8 @@ export interface RenderOptions {
   licenseKey?: string | null;
   /** Frames rendered at once; defaults to 2. */
   concurrency?: number;
+  /** Abort the render when this fires (see makeCancelSignal). */
+  cancelSignal?: CancelSignal;
   onProgress?: (progress: number) => void;
 }
 
@@ -36,6 +38,7 @@ export async function renderVideoFile(props: VideoProps, outputLocation: string,
     browserExecutable,
     licenseKey: options.licenseKey ?? null,
     concurrency: options.concurrency ?? 2,
+    ...(options.cancelSignal ? { cancelSignal: options.cancelSignal } : {}),
     onProgress: ({ progress }) => options.onProgress?.(progress),
   });
 }
