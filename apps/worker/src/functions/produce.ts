@@ -4,6 +4,7 @@ import { events, inngest } from "@content-engine/services";
 import { searchReactions } from "@content-engine/sources";
 import { activeCosts, aiContext, recordUsage, repo } from "../context";
 import { toNewDraft } from "../pipeline/draft";
+import { verificationNote, verifyStory } from "../pipeline/verify";
 import { finishJob, progress, reportJobFailure, startJob } from "../pipeline/jobs";
 import { voiceAndRender } from "../pipeline/render";
 
@@ -37,12 +38,25 @@ export const produceDraft = inngest.createFunction(
     const job = await startJob(step, runId, { kind: "draft", title: story.title, step: "Starting" });
     const costs = await step.run("load-settings", () => activeCosts());
 
-    const trend = await step.run("save-trend", () =>
-      repo().saveTrend(
+    // Verify first: an X-only rumour is dropped here, before anything is paid for.
+    await progress(step, job.id, "Checking that reputable outlets report this");
+    const verification = await step.run("verify-story", () => verifyStory(story));
+    if (!verification.verified) {
+      await finishJob(step, job.id, verificationNote(verification));
+      return { skipped: "not verified", outlets: verification.outlets };
+    }
+
+    const trend = await step.run("save-trend", () => {
+      const seen = new Set<string>();
+      const articles = [
+        ...story.relatedNews,
+        ...verification.hits.map((hit) => ({ url: hit.url, title: hit.title, outlet: hit.outlet, snippet: hit.title })),
+      ].filter((item) => !seen.has(item.url) && seen.add(item.url));
+      return repo().saveTrend(
         { title: story.title, sources: story.sources, mood: "debate", reactionSummary: "", topTakes: [], viralityScore: story.score },
-        story.relatedNews.map(({ url, title, outlet, snippet }) => ({ url, title, outlet, ...(snippet ? { snippet } : {}) })),
-      ),
-    );
+        articles.slice(0, 12).map(({ url, title, outlet, snippet }) => ({ url, title, outlet, ...(snippet ? { snippet } : {}) })),
+      );
+    });
 
     await progress(step, job.id, "Reading what people say on X");
     const reactions = await step.run("pull-reactions", async () => {

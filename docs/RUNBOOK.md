@@ -167,7 +167,9 @@ Which model runs each step is chosen on the dashboard's Settings page later, not
 | `YOUTUBE_API_KEY`             | step 9 or empty          | same                               | Optional, free                                         |
 | `FOOTBALL_DATA_API_KEY`       | step 9 or empty          | same                               | Optional, free                                         |
 | `REMOTION_BROWSER_EXECUTABLE` | empty                    | empty                              | Remotion brings its own browser                        |
-| `PEXELS_API_KEY`              | empty                    | optional                           | Free stock photos for generic scenes (pexels.com/api)  |
+| `MIN_VERIFIED_OUTLETS`        | 2                        | 2                                  | Publishers that must report a story before a video     |
+| `PIXABAY_API_KEY`             | empty                    | optional                           | Free stock photos and clips if Pexels has no key       |
+| `PEXELS_API_KEY`              | empty                    | optional                           | Free stock photos and clips for generic scenes         |
 | `ELEVENLABS_STABILITY`        | 0.65                     | 0.65                               | Higher is steadier; lower drifts between accents       |
 | `ELEVENLABS_STYLE`            | 0.1                      | 0.1                                | Keep low for an even delivery                          |
 | `RENDER_CONCURRENCY`          | 2                        | half the CPU cores                 | Frames rendered at once, about 0.5 GB RAM each         |

@@ -29,6 +29,7 @@ import { notFound } from "next/navigation";
 import { ClaimStatusPill, PlatformPill, StatusBadge, ToneChip, VERDICT_LABEL } from "@/components/badges";
 import { CaptionCard } from "@/components/caption-card";
 import { DiscardButton } from "@/components/discard-button";
+import { FootagePanel } from "@/components/footage-panel";
 import { MarkPosted } from "@/components/mark-posted";
 import { PhoneFrame } from "@/components/phone-frame";
 import { RetryButton } from "@/components/retry-button";
@@ -203,6 +204,12 @@ export default async function DraftPage({ params }: { params: Params }) {
               ))}
             </ol>
           </Panel>
+
+          {(draft.status === "pending_review" || draft.status === "failed") && (
+            <Panel title="Your own footage">
+              <FootagePanel draftId={draft.id} scenes={draft.scenes} />
+            </Panel>
+          )}
 
           <Panel title="Claim check">
             {draft.claims.length === 0 ? (

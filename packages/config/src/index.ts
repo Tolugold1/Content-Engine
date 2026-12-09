@@ -28,8 +28,13 @@ const EnvSchema = z.object({
   ELEVENLABS_SIMILARITY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(1).default(0.8)),
   ELEVENLABS_STYLE: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(1).default(0.1)),
 
+  /** How many different publishers must report a story before a video is made. 1 trusts a single outlet. */
+  MIN_VERIFIED_OUTLETS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(5).default(2)),
+
   /** Optional free stock photos for generic scenes (pexels.com/api). */
   PEXELS_API_KEY: optional,
+  /** Optional free stock photos and clips (pixabay.com/api/docs); used when Pexels has no key or no match. */
+  PIXABAY_API_KEY: optional,
 
   X_BEARER_TOKEN: optional,
   YOUTUBE_API_KEY: optional,

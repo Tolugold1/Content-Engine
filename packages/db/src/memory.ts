@@ -11,6 +11,7 @@ import {
   type JobPatch,
   type NewDraft,
   type NewJob,
+  type Scene,
   type Platform,
   type ReviewChannel,
   type SourceHealth,
@@ -76,6 +77,12 @@ export class MemoryRepository implements Repository {
   async getDraft(idOrSlug: string): Promise<Draft | null> {
     const draft = this.state.drafts.find((item) => item.id === idOrSlug || item.slug === idOrSlug);
     return draft ? this.withCost(draft) : null;
+  }
+
+  async setScenes(id: string, scenes: Scene[]): Promise<void> {
+    const draft = this.state.drafts.find((item) => item.id === id);
+    if (!draft) throw new DraftNotFoundError(id);
+    draft.scenes = structuredClone(scenes);
   }
 
   async deleteFailedDraft(id: string): Promise<boolean> {

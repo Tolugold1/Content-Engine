@@ -30,7 +30,12 @@ const ai = vi.hoisted(() => ({
   checkClaims: vi.fn(),
 }));
 vi.mock("@content-engine/ai", () => ai);
-vi.mock("@content-engine/sources", () => ({ searchReactions: vi.fn(async () => ({ reactions: [], usage: null })) }));
+const news = vi.hoisted(() => ({ searchNews: vi.fn(async () => [] as Array<{ outlet: string; title: string; url: string }>) }));
+vi.mock("@content-engine/sources", () => ({
+  searchReactions: vi.fn(async () => ({ reactions: [], usage: null })),
+  searchNews: news.searchNews,
+  distinctOutlets: (hits: Array<{ outlet: string }>) => [...new Set(hits.map((hit) => hit.outlet))],
+}));
 vi.mock("@content-engine/media", () => ({
   getStorage: vi.fn(),
   mediaKeys: {},
@@ -38,7 +43,8 @@ vi.mock("@content-engine/media", () => ({
   rangeTimings: vi.fn(),
   synthesizeVoice: vi.fn(),
   wordsFromAlignment: vi.fn(),
-  findVisual: vi.fn(),
+  findVisuals: vi.fn(),
+  findClip: vi.fn(),
 }));
 vi.mock("@content-engine/video", () => ({ renderVideoFile: vi.fn(), renderStillFile: vi.fn() }));
 
@@ -60,7 +66,7 @@ const event = {
 
 const mediaSteps = [
   { id: "voice", handler: () => ({ key: "drafts/x/voice.mp3", scenes: [], outro: { start: 7, end: 9 }, words: [] }) },
-  { id: "photos", handler: () => [] },
+  { id: "footage", handler: () => ({ photos: [], clips: [] }) },
   { id: "render-video", handler: () => ({ video: "drafts/x/video.mp4", durationSec: 10.5 }) },
   { id: "render-still", handler: () => ({ still: "drafts/x/still.png" }) },
   { id: "announce-draft", handler: () => ({ ids: ["evt"] }) },
@@ -115,5 +121,19 @@ describe("produce-draft workflow", () => {
     expect(draft?.timeline.at(-1)?.note).toContain("Claim check failed twice");
     const [job] = await repo.listJobs(new Date(Date.now() - 60_000).toISOString());
     expect(job).toMatchObject({ status: "failed", note: "Blocked: the claim check failed twice", draftId: draft?.id });
+  });
+
+  it("skips an unverified story before spending anything on reactions, research, voice or render", async () => {
+    const rumour = { ...event, data: { ...event.data, sources: ["X trends (NG)"], relatedNews: [] } };
+    const t = new InngestTestEngine({ function: produceDraft, events: [rumour] });
+    const { result } = await t.execute({
+      steps: [{ id: "verify-story", handler: () => ({ verified: false, outlets: [], required: 2, hits: [] }) }],
+    });
+
+    expect(result).toMatchObject({ skipped: "not verified" });
+    expect(ai.researchStory).not.toHaveBeenCalled();
+    expect(await repo.listDrafts()).toHaveLength(0);
+    const [job] = await repo.listJobs("2000-01-01T00:00:00Z");
+    expect(job?.note).toContain("Skipped, not verified");
   });
 });

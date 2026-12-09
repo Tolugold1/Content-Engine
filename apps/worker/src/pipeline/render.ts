@@ -2,7 +2,8 @@ import type { Draft } from "@content-engine/core";
 import { BRAND } from "@content-engine/core";
 import {
   buildNarration,
-  findVisual,
+  findClip,
+  findVisuals,
   getStorage,
   mediaKeys,
   rangeTimings,
@@ -37,38 +38,76 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
     return { key, scenes: timings.slice(0, -1), outro: timings.at(-1)!, words: wordsFromAlignment(result.alignment) };
   });
 
-  await progress(step, jobId, "Finding photos for each scene");
-  const photos = await step.run("photos", async () => {
-    const found: Array<{ scene: number; key: string; credit: string }> = [];
+  await progress(step, jobId, "Finding footage and photos for each scene");
+  const footage = await step.run("footage", async () => {
+    const photos: Array<{ scene: number; n: number; key: string; credit: string }> = [];
+    const clips: Array<{ scene: number; key: string; credit: string }> = [];
+    let wanted = 0;
     for (const [index, scene] of draft.scenes.entries()) {
+      if (scene.upload) continue; // the owner's own footage wins over anything searched for
+      if (scene.clipQuery) {
+        wanted += 1;
+        const range = voice.scenes[index];
+        const clip = await findClip(scene.clipQuery, Math.ceil(range ? range.end - range.start : scene.durationSec));
+        if (clip) {
+          const key = mediaKeys.clip(draft.id, index);
+          await getStorage().put(key, clip.bytes, "video/mp4");
+          clips.push({ scene: index, key, credit: clip.credit });
+        }
+        continue;
+      }
       if (!scene.imageQuery) continue;
-      const visual = await findVisual(scene.imageQuery);
-      if (!visual) continue;
-      const key = mediaKeys.visual(draft.id, index);
-      await getStorage().put(key, visual.bytes, visual.contentType);
-      found.push({ scene: index, key, credit: visual.credit });
+      // One photo per ~2.5 seconds of narration (at most 3), so the video keeps cutting.
+      const range = voice.scenes[index];
+      const seconds = range ? range.end - range.start : scene.durationSec;
+      const count = Math.min(3, Math.max(1, Math.round(seconds / 2.5)));
+      wanted += 1;
+      for (const [n, visual] of (await findVisuals(scene.imageQuery, count)).entries()) {
+        const key = mediaKeys.visual(draft.id, index, n);
+        await getStorage().put(key, visual.bytes, visual.contentType);
+        photos.push({ scene: index, n, key, credit: visual.credit });
+      }
     }
+    const covered = new Set([...photos.map((photo) => photo.scene), ...clips.map((clip) => clip.scene)]).size;
+    const uploads = draft.scenes.filter((scene) => scene.upload).length;
     await repo().addTimelineEvent(
       draft.id,
       "photos",
-      `${found.length} of ${draft.scenes.filter((scene) => scene.imageQuery).length} found`,
+      `${photos.length} photos and ${clips.length} clips for ${covered} of ${wanted} scenes${uploads ? `, plus your ${uploads} upload${uploads === 1 ? "" : "s"}` : ""}`,
     );
-    return found;
+    return { photos, clips };
   });
 
   /**
-   * Props whose audio and photos come from a local server. The files are fetched once through the R2
+   * Props whose audio, photos and clips come from a local server. Everything is fetched once through the R2
    * client (which retries), so the renderer never downloads signed links over the internet.
    */
   const buildProps = async () => {
     const storage = getStorage();
     const files: Record<string, Buffer> = { "voice.mp3": await storage.get(voice.key) };
-    for (const photo of photos) files[`visual-${photo.scene}.jpg`] = await storage.get(photo.key);
+    for (const photo of footage.photos) files[`visual-${photo.scene}-${photo.n}.jpg`] = await storage.get(photo.key);
+    for (const clip of footage.clips) files[`clip-${clip.scene}.mp4`] = await storage.get(clip.key);
+    const uploadName = (scene: number, key: string) => `upload-${scene}.${key.split(".").pop() ?? "bin"}`;
+    for (const scene of draft.scenes)
+      if (scene.upload) files[uploadName(scene.index, scene.upload.key)] = await storage.get(scene.upload.key);
+
     const assets = await serveAssets(files);
     const props = buildVideoProps(draft, voice, assets.url("voice.mp3"));
-    for (const photo of photos) {
-      const scene = props.scenes[photo.scene];
-      if (scene) scene.image = { url: assets.url(`visual-${photo.scene}.jpg`), credit: photo.credit };
+    for (const photo of footage.photos) {
+      const target = props.scenes[photo.scene];
+      if (target)
+        target.images = [...(target.images ?? []), { url: assets.url(`visual-${photo.scene}-${photo.n}.jpg`), credit: photo.credit }];
+    }
+    for (const clip of footage.clips) {
+      const target = props.scenes[clip.scene];
+      if (target) target.clip = { url: assets.url(`clip-${clip.scene}.mp4`), credit: clip.credit };
+    }
+    for (const scene of draft.scenes) {
+      const target = props.scenes[scene.index];
+      if (!scene.upload || !target) continue;
+      const item = { url: assets.url(uploadName(scene.index, scene.upload.key)), credit: "" };
+      if (scene.upload.kind === "video") target.clip = item;
+      else target.images = [item];
     }
     return { props, close: assets.close };
   };

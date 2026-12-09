@@ -10,6 +10,7 @@ import type {
   NewDraft,
   NewJob,
   Platform,
+  Scene,
   ReviewChannel,
   ReviewInput,
   SourceHealth,
@@ -49,6 +50,8 @@ export interface Repository {
   // Reads
   listDrafts(filter?: DraftFilter): Promise<Draft[]>;
   getDraft(idOrSlug: string): Promise<Draft | null>;
+  /** Replaces a draft's scenes (used to attach or remove an uploaded photo or clip). */
+  setScenes(id: string, scenes: Scene[]): Promise<void>;
   /** Deletes a failed draft and everything attached to it; false when it is missing or not failed. */
   deleteFailedDraft(id: string): Promise<boolean>;
   recentTrendTitles(sinceIso: string): Promise<string[]>;

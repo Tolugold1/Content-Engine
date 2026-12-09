@@ -58,7 +58,9 @@ export function getStorage(): R2Storage {
 /** Storage layout: one folder per draft. */
 export const mediaKeys = {
   audio: (draftId: string) => `drafts/${draftId}/voice.mp3`,
-  visual: (draftId: string, index: number) => `drafts/${draftId}/visual-${index}.jpg`,
+  clip: (draftId: string, scene: number) => `drafts/${draftId}/clip-${scene}.mp4`,
+  upload: (draftId: string, scene: number, extension: string) => `drafts/${draftId}/upload-${scene}.${extension}`,
+  visual: (draftId: string, scene: number, n: number) => `drafts/${draftId}/visual-${scene}-${n}.jpg`,
   video: (draftId: string) => `drafts/${draftId}/video.mp4`,
   still: (draftId: string) => `drafts/${draftId}/still.png`,
 };

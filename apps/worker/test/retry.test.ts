@@ -9,7 +9,8 @@ vi.mock("@content-engine/media", () => ({
   rangeTimings: vi.fn(),
   synthesizeVoice: vi.fn(),
   wordsFromAlignment: vi.fn(),
-  findVisual: vi.fn(),
+  findVisuals: vi.fn(),
+  findClip: vi.fn(),
 }));
 vi.mock("@content-engine/video", () => ({ renderVideoFile: vi.fn(), renderStillFile: vi.fn() }));
 
@@ -33,7 +34,7 @@ describe("retry-draft workflow", () => {
     const { result } = await t.execute({
       steps: [
         { id: "voice", handler: () => ({ key: "drafts/x/voice.mp3", scenes: [], outro: { start: 7, end: 9 }, words: [] }) },
-        { id: "photos", handler: () => [] },
+        { id: "footage", handler: () => ({ photos: [], clips: [] }) },
         { id: "render-video", handler: () => ({ video: "drafts/x/video.mp4", durationSec: 10.5 }) },
         { id: "render-still", handler: () => ({ still: "drafts/x/still.png" }) },
         { id: "announce-draft", handler: () => ({ ids: ["evt"] }) },
