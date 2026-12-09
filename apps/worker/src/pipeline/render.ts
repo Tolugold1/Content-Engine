@@ -16,6 +16,7 @@ import path from "node:path";
 import { recordUsage, renderOptions, repo } from "../context";
 import { buildVideoProps } from "./draft";
 import { progress, type Step } from "./jobs";
+import { serveAssets } from "./local-assets";
 
 /**
  * Voice then render then mark ready, shared by the draft producer and by Retry
@@ -55,21 +56,26 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
     return found;
   });
 
-  /** Props with fresh signed links; long renders on a slow machine can outlive a short link. */
+  /**
+   * Props whose audio and photos come from a local server. The files are fetched once through the R2
+   * client (which retries), so the renderer never downloads signed links over the internet.
+   */
   const buildProps = async () => {
     const storage = getStorage();
-    const expiresInSeconds = 6 * 3_600;
-    const props = buildVideoProps(draft, voice, await storage.signedUrl(voice.key, { expiresInSeconds }));
+    const files: Record<string, Buffer> = { "voice.mp3": await storage.get(voice.key) };
+    for (const photo of photos) files[`visual-${photo.scene}.jpg`] = await storage.get(photo.key);
+    const assets = await serveAssets(files);
+    const props = buildVideoProps(draft, voice, assets.url("voice.mp3"));
     for (const photo of photos) {
       const scene = props.scenes[photo.scene];
-      if (scene) scene.image = { url: await storage.signedUrl(photo.key, { expiresInSeconds }), credit: photo.credit };
+      if (scene) scene.image = { url: assets.url(`visual-${photo.scene}.jpg`), credit: photo.credit };
     }
-    return props;
+    return { props, close: assets.close };
   };
 
   await progress(step, jobId, "Rendering the video");
   const video = await step.run("render-video", async () => {
-    const props = await buildProps();
+    const { props, close } = await buildProps();
     const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
     let watcher: ReturnType<typeof setInterval> | undefined;
     try {
@@ -100,13 +106,14 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
       return { video: mediaKeys.video(draft.id), durationSec: props.durationSec };
     } finally {
       clearInterval(watcher);
+      await close();
       await rm(dir, { recursive: true, force: true });
     }
   });
 
   await progress(step, jobId, "Making the cover image");
   const still = await step.run("render-still", async () => {
-    const props = await buildProps();
+    const { props, close } = await buildProps();
     const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
     try {
       const stillPath = path.join(dir, "still.png");
@@ -114,6 +121,7 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
       await getStorage().put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
       return { still: mediaKeys.still(draft.id) };
     } finally {
+      await close();
       await rm(dir, { recursive: true, force: true });
     }
   });
