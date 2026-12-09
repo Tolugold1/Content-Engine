@@ -69,6 +69,14 @@ describe("toDraft", () => {
     expect(draft.media).toEqual({ video: "drafts/x/video.mp4", still: "drafts/x/still.png", audio: null });
   });
 
+  it("skips timeline stages it does not know instead of failing the whole draft", () => {
+    const events = [...row.events, { id: 99, stage: "from_a_newer_worker", note: null, at: "2026-11-21T12:00:00+00:00" }];
+    expect(toDraft({ ...row, events }).timeline.map((event) => event.stage)).toEqual(["rendered", "reviewed"]);
+    expect(
+      toDraft({ ...row, events: [{ id: 100, stage: "photos", note: "3 of 4 found", at: "2026-11-21T11:00:00+00:00" }] }).timeline[0]?.stage,
+    ).toBe("photos");
+  });
+
   it("accepts a one-to-one review returned as an object or null", () => {
     expect(toDraft({ ...row, review: null }).review).toBeNull();
     expect(toDraft({ ...row, review: row.review && Array.isArray(row.review) ? row.review[0]! : null }).review?.channel).toBe("telegram");

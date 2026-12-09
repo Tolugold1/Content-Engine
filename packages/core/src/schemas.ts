@@ -120,6 +120,7 @@ export const PipelineStage = z.enum([
   "claims_checked",
   "retried",
   "voiced",
+  "photos",
   "rendered",
   "notified_telegram",
   "reviewed",
