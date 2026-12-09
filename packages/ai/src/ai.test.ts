@@ -48,7 +48,7 @@ const script: Script = {
   title: "Derby tonight",
   hook: "Derby day!",
   tone: "hype",
-  scenes: [{ text: "Kickoff is at 6pm.", visual: "Scoreboard", imageQuery: "", durationSec: 4 }],
+  scenes: [{ text: "Kickoff is at 6pm.", visual: "Scoreboard", imageQuery: "", clipQuery: "", durationSec: 4 }],
   captions: { tiktok: "a", instagram: "b", youtube: "c", x: "d", facebook: "e" },
   hashtags: ["#GoldenGist"],
   engagementQuestion: "Score?",

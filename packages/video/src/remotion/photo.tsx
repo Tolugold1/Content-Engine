@@ -1,4 +1,4 @@
-import { AbsoluteFill, Img, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, OffthreadVideo, useCurrentFrame } from "remotion";
 import type { SceneImage } from "../props";
 import { CREAM, FONT } from "./theme";
 
@@ -35,6 +35,32 @@ export function ScenePhoto({ image, frames, index }: { image: SceneImage; frames
       >
         {image.credit}
       </div>
+    </AbsoluteFill>
+  );
+}
+
+/** Footage playing behind a scene (a stock clip or the owner's upload): muted, looped, same readable overlay as photos. */
+export function SceneClip({ clip }: { clip: SceneImage }) {
+  const frame = useCurrentFrame();
+  const fade = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ opacity: fade }}>
+      <AbsoluteFill style={{ overflow: "hidden" }}>
+        <OffthreadVideo src={clip.url} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </AbsoluteFill>
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(to bottom, rgba(10,8,4,0.85) 0%, rgba(10,8,4,0.15) 22%, rgba(10,8,4,0.1) 45%, rgba(10,8,4,0.8) 100%)",
+        }}
+      />
+      {clip.credit ? (
+        <div
+          style={{ position: "absolute", left: 48, bottom: 64, maxWidth: 640, fontFamily: FONT, fontSize: 24, color: CREAM, opacity: 0.75 }}
+        >
+          {clip.credit}
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 }

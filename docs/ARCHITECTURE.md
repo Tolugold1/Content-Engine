@@ -75,24 +75,27 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 
 ## REST API (owner session required)
 
-| Method | Path                                  | Result                                                                                                      |
-| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/drafts?status=&tone=&q=&limit=` | Drafts, newest first                                                                                        |
-| GET    | `/api/drafts/:id`                     | One draft with claims, evidence, review, posts, metrics, timeline                                           |
-| POST   | `/api/drafts/:id/review`              | `{decision:"approved"}` or `{decision:"rejected", reason}`; 409 if already decided                          |
-| PUT    | `/api/drafts/:id/captions/:platform`  | `{text}`; idempotent; 422 over the platform limit                                                           |
-| PUT    | `/api/drafts/:id/posts/:platform`     | `{url}`; idempotent per platform                                                                            |
-| GET    | `/api/drafts/:id/media/:kind`         | Video or still via a signed link; `?download=1` to save                                                     |
-| POST   | `/api/drafts/:id/retry`               | 202, reruns voice and render for a draft that failed there; 422 if not failed or blocked by the claim check |
-| POST   | `/api/scans`                          | 202, asks the scout to run now                                                                              |
-| GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved                           |
-| GET    | `/api/jobs`                           | Scans and videos running, finished or failed in the last 24 hours (the dashboard polls this)                |
-| DELETE | `/api/drafts/:id`                     | Discards a failed draft and everything attached to it (404 unknown, 422 when it is not failed)              |
-| POST   | `/api/jobs/:id/stop`                  | Stops a running job; the worker quits at its next step (or mid-render) and a rendering draft becomes failed |
-| DELETE | `/api/jobs/:id`                       | Removes a finished or failed job from the Activity list (422 while it is still running)                     |
-| PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                  |
-| GET    | `/api/health`                         | Which integrations are configured (public)                                                                  |
-| POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                                                    |
+| Method | Path                                  | Result                                                                                                            |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/drafts?status=&tone=&q=&limit=` | Drafts, newest first                                                                                              |
+| GET    | `/api/drafts/:id`                     | One draft with claims, evidence, review, posts, metrics, timeline                                                 |
+| POST   | `/api/drafts/:id/review`              | `{decision:"approved"}` or `{decision:"rejected", reason}`; 409 if already decided                                |
+| PUT    | `/api/drafts/:id/captions/:platform`  | `{text}`; idempotent; 422 over the platform limit                                                                 |
+| PUT    | `/api/drafts/:id/posts/:platform`     | `{url}`; idempotent per platform                                                                                  |
+| GET    | `/api/drafts/:id/media/:kind`         | Video or still via a signed link; `?download=1` to save                                                           |
+| POST   | `/api/drafts/:id/retry`               | 202, reruns voice and render for a draft that failed there; 422 if not failed or blocked by the claim check       |
+| POST   | `/api/scans`                          | 202, asks the scout to run now                                                                                    |
+| GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved                                 |
+| GET    | `/api/jobs`                           | Scans and videos running, finished or failed in the last 24 hours (the dashboard polls this)                      |
+| POST   | `/api/drafts/:id/uploads?scene=N`     | Multipart `file` (JPEG/PNG/WebP/MP4, 50 MB) attached to a scene; 415 wrong type, 413 too large, 422 once reviewed |
+| DELETE | `/api/drafts/:id/uploads?scene=N`     | Removes your upload from a scene                                                                                  |
+| POST   | `/api/drafts/:id/rerender`            | Renders again (new voice, same script) so uploads show; 202, 422 unless waiting for review or failed              |
+| DELETE | `/api/drafts/:id`                     | Discards a failed draft and everything attached to it (404 unknown, 422 when it is not failed)                    |
+| POST   | `/api/jobs/:id/stop`                  | Stops a running job; the worker quits at its next step (or mid-render) and a rendering draft becomes failed       |
+| DELETE | `/api/jobs/:id`                       | Removes a finished or failed job from the Activity list (422 while it is still running)                           |
+| PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                        |
+| GET    | `/api/health`                         | Which integrations are configured (public)                                                                        |
+| POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                                                          |
 
 Errors use RFC 9457 problem details (`{type, title, status, detail}`). Without a session the API answers 401, and
 cross-site writes are refused with 403.
@@ -155,7 +158,16 @@ fair-use files are skipped) and then on Pexels if `PEXELS_API_KEY` is set, store
 stays readable, and its licence credit on screen. A scene with no photo found simply keeps the text layout. Rendering is
 split into `render-video` and `render-still` steps so a failure in one never repeats the other.
 
-Not included: video clips and news-agency photos. Their licences do not allow automated reuse.
+Scenes that are not about one named person get a `clipQuery` instead (a crowd, a stadium, a street): the worker fetches a
+portrait MP4 from Pexels (needs `PEXELS_API_KEY`; long enough to cover the scene, at most 25 MB) and Remotion plays it
+muted behind the scene. Footage and photos are fetched once through the R2 client and served to the renderer from
+`127.0.0.1` (with byte-range support for video), so the renderer never downloads from the internet.
+
+**Your own footage.** On a draft waiting for review (or one that failed), the "Your own footage" panel uploads a JPEG,
+PNG, WebP or MP4 (up to 50 MB) per scene. The file goes to R2 under `drafts/<id>/upload-<scene>.<ext>` and is recorded on
+the scene; it overrides anything searched for. "Render again" runs the retry worker (new voice, same script), which
+picks the uploads up. Not automated, on purpose: news-agency photos and broadcast fight footage. Their licences do not
+allow it, and platforms mute or strike videos that use them. Use the upload panel for footage you have the right to use.
 
 ## Verification before spending
 

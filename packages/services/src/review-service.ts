@@ -1,4 +1,12 @@
-import { retryBlocker, ReviewRuleError, type Draft, type Platform, type ReviewChannel, type ReviewInput } from "@content-engine/core";
+import {
+  retryBlocker,
+  ReviewRuleError,
+  type Draft,
+  type Scene,
+  type Platform,
+  type ReviewChannel,
+  type ReviewInput,
+} from "@content-engine/core";
 import { DraftNotFoundError, getRepository, type Repository } from "@content-engine/db";
 import { sendEvent } from "./inngest";
 
@@ -8,6 +16,16 @@ import { sendEvent } from "./inngest";
  * pipeline and the other channel always hear about it.
  */
 export function createReviewService(repo: Repository = getRepository()) {
+  /** Footage can be changed only before a decision, or after a failed render. */
+  async function editableDraft(draftId: string): Promise<Draft> {
+    const draft = await repo.getDraft(draftId);
+    if (!draft) throw new DraftNotFoundError(draftId);
+    if (draft.status !== "pending_review" && draft.status !== "failed") {
+      throw new ReviewRuleError("Footage can only be changed while the video is waiting for review or after it failed.");
+    }
+    return draft;
+  }
+
   return {
     async review(draftId: string, input: ReviewInput): Promise<Draft> {
       const draft = await repo.reviewDraft(draftId, input);
@@ -71,6 +89,61 @@ export function createReviewService(repo: Repository = getRepository()) {
         if (await repo.deleteFailedDraft(draft.id)) count += 1;
       }
       return count;
+    },
+
+    /** Stores an uploaded photo or clip (via `store`) and attaches it to a scene of a draft that has not been reviewed yet. */
+    async attachUpload(draftId: string, sceneIndex: number, store: () => Promise<NonNullable<Scene["upload"]>>): Promise<Draft> {
+      const draft = await editableDraft(draftId);
+      if (!draft.scenes.some((scene) => scene.index === sceneIndex)) throw new ReviewRuleError("That scene does not exist.");
+      const upload = await store(); // only store the file once we know it can be used
+      await repo.setScenes(
+        draftId,
+        draft.scenes.map((scene) => (scene.index === sceneIndex ? { ...scene, upload } : scene)),
+      );
+      return (await repo.getDraft(draftId)) as Draft;
+    },
+
+    async removeUpload(draftId: string, sceneIndex: number): Promise<Draft> {
+      const draft = await editableDraft(draftId);
+      await repo.setScenes(
+        draftId,
+        draft.scenes.map((scene) => {
+          if (scene.index !== sceneIndex) return scene;
+          const { upload: _removed, ...rest } = scene;
+          return rest;
+        }),
+      );
+      return (await repo.getDraft(draftId)) as Draft;
+    },
+
+    /**
+     * Renders the video again (new voice, same script) so uploaded footage shows up. Allowed while the draft
+     * is waiting for review or failed in render; one guarded write, so a double click starts one run.
+     */
+    async rerenderDraft(draftId: string): Promise<Draft> {
+      const draft = await editableDraft(draftId);
+      if (draft.status === "failed") {
+        const blocker = retryBlocker(draft);
+        if (blocker) throw new ReviewRuleError(blocker);
+      }
+      const rendering = await repo.transitionDraft(draftId, {
+        from: ["pending_review", "failed"],
+        to: "rendering",
+        stage: "retried",
+        note: "Re-rendering with updated footage",
+      });
+      try {
+        await sendEvent("draft/retry-requested", { draftId });
+      } catch (error) {
+        await repo.transitionDraft(draftId, {
+          from: ["rendering"],
+          to: "failed",
+          stage: "failed",
+          note: "Could not start the re-render. Try again.",
+        });
+        throw error;
+      }
+      return rendering;
     },
 
     async requestScan(requestedBy: "dashboard" | "cli"): Promise<void> {

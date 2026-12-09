@@ -65,3 +65,46 @@ describe("discarding failed drafts", () => {
     expect(await service.discardFailedDrafts()).toBe((await repo.listDrafts({ status: "failed" })).length + 0);
   });
 });
+
+describe("own footage", () => {
+  const upload = { key: "drafts/x/upload-0.mp4", kind: "video" as const, name: "fight.mp4" };
+
+  it("stores the file only for an editable draft, attaches it to a scene and can remove it", async () => {
+    const repo = new MemoryRepository();
+    const [draft] = await repo.listDrafts({ status: "pending_review" });
+    if (!draft) throw new Error("no sample draft");
+    const service = createReviewService(repo);
+
+    const store = vi.fn(async () => upload);
+    const updated = await service.attachUpload(draft.id, 0, store);
+    expect(updated.scenes[0]?.upload).toEqual(upload);
+    expect(updated.scenes[1]?.upload).toBeUndefined();
+    await expect(service.attachUpload(draft.id, 99, store)).rejects.toBeInstanceOf(ReviewRuleError);
+    expect(store).toHaveBeenCalledTimes(1); // nothing stored for a scene that does not exist
+
+    const removed = await service.removeUpload(draft.id, 0);
+    expect(removed.scenes[0]?.upload).toBeUndefined();
+  });
+
+  it("refuses footage changes once a decision is made, without storing the file", async () => {
+    const repo = new MemoryRepository();
+    const [approved] = await repo.listDrafts({ status: "approved" });
+    if (!approved) throw new Error("no approved sample draft");
+    const store = vi.fn(async () => upload);
+    await expect(createReviewService(repo).attachUpload(approved.id, 0, store)).rejects.toBeInstanceOf(ReviewRuleError);
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it("re-renders a draft waiting for review once, sending a retry event", async () => {
+    sendEvent.mockClear();
+    const repo = new MemoryRepository();
+    const [draft] = await repo.listDrafts({ status: "pending_review" });
+    if (!draft) throw new Error("no sample draft");
+    const service = createReviewService(repo);
+
+    const rendering = await service.rerenderDraft(draft.id);
+    expect(rendering.status).toBe("rendering");
+    expect(sendEvent).toHaveBeenCalledWith("draft/retry-requested", { draftId: draft.id });
+    await expect(service.rerenderDraft(draft.id)).rejects.toBeInstanceOf(ReviewRuleError); // already rendering
+  });
+});

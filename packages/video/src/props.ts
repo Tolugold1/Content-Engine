@@ -19,6 +19,8 @@ export interface SceneImage {
 export interface VideoScene {
   text: string;
   visual: string;
+  /** Footage that plays behind the scene (stock clip or your upload); it takes the place of photos. */
+  clip?: SceneImage | null;
   /** Real photos behind the scene; with more than one, the video cuts between them. */
   images?: SceneImage[];
   start: number;

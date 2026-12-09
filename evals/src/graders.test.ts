@@ -8,26 +8,29 @@ const good: Script = {
   hook: "Is Femi Dee really quitting Nollywood?",
   tone: "comedy",
   scenes: [
-    { text: "Is Femi Dee really quitting Nollywood?", visual: "Kinetic title", imageQuery: "", durationSec: 3 },
+    { text: "Is Femi Dee really quitting Nollywood?", visual: "Kinetic title", imageQuery: "", clipQuery: "", durationSec: 3 },
     {
       text: "A viral post is claiming the actor is done with acting, and the timeline has entered panic mode.",
       visual: "Reaction card",
       imageQuery: "",
+      clipQuery: "",
       durationSec: 6,
     },
     {
       text: "But no outlet has confirmed it, so for now this is pure gist, not news.",
       visual: "Source chips",
       imageQuery: "",
+      clipQuery: "",
       durationSec: 5,
     },
     {
       text: "Half of you are already writing tributes, the other half are asking for receipts.",
       visual: "Reaction card",
       imageQuery: "",
+      clipQuery: "",
       durationSec: 5,
     },
-    { text: "So what do you think: real retirement or clever promo?", visual: "Poll card", imageQuery: "", durationSec: 4 },
+    { text: "So what do you think: real retirement or clever promo?", visual: "Poll card", imageQuery: "", clipQuery: "", durationSec: 4 },
   ],
   captions: {
     tiktok: "Real or promo? #GoldenGist",

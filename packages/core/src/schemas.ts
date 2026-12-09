@@ -57,9 +57,19 @@ export const Scene = z.object({
   visual: z.string(),
   /** What to search for a real photo behind this scene, e.g. "Tyson Fury". Empty or absent: no photo. */
   imageQuery: z.string().optional(),
+  /** What generic stock footage to play behind this scene (a crowd, a stadium), for scenes not about one named person. */
+  clipQuery: z.string().optional(),
+  /** A photo or clip the owner uploaded for this scene; it replaces anything searched for. */
+  upload: z.object({ key: z.string(), kind: z.enum(["image", "video"]), name: z.string() }).optional(),
   durationSec: z.number().positive(),
 });
 export type Scene = z.infer<typeof Scene>;
+
+/** Uploads accepted per scene: type and size limits shared by the API and the dashboard. */
+export const UPLOAD_LIMITS = {
+  maxBytes: 50 * 1024 * 1024,
+  types: { "image/jpeg": "image", "image/png": "image", "image/webp": "image", "video/mp4": "video" } as const,
+};
 
 export const Trend = z.object({
   id: z.string(),

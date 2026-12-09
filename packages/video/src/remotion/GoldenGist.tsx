@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { AbsoluteFill, Audio, Sequence, useVideoConfig } from "remotion";
 import type { SceneImage, VideoProps } from "../props";
 import { Background, BrandBar, BrandSting, Captions, chunkWords, Coin, ProgressBar, Watermark } from "./components";
-import { ScenePhoto } from "./photo";
+import { SceneClip, ScenePhoto } from "./photo";
 import { OutroCard, SceneVisual } from "./scenes";
 import { FONT, CREAM, GOLD, goldGradientText } from "./theme";
 
@@ -41,7 +41,11 @@ export function GoldenGist(props: VideoProps) {
 
       {props.scenes.map((scene, index) => (
         <Sequence key={index} from={frames(scene.start)} durationInFrames={frames(scene.end - scene.start)} name={`Scene ${index + 1}`}>
-          <SceneCuts images={scene.images ?? []} frames={frames(scene.end - scene.start)} index={index} />
+          {scene.clip ? (
+            <SceneClip clip={scene.clip} />
+          ) : (
+            <SceneCuts images={scene.images ?? []} frames={frames(scene.end - scene.start)} index={index} />
+          )}
           <SceneVisual scene={scene} index={index} props={props} />
         </Sequence>
       ))}

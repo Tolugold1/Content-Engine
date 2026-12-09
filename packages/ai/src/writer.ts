@@ -2,7 +2,7 @@ import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v2";
+export const WRITER_PROMPT_VERSION = "writer-v3";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -16,6 +16,11 @@ export const ScriptSchema = z.object({
         .string()
         .describe(
           "2 to 4 words to search for a real photo shown behind this scene: the specific person, team, place or event being discussed (e.g. 'Tyson Fury', 'Anthony Joshua', 'Wembley Stadium', 'Eagles Super'). Use a different subject per scene when the story has several. Empty string for scenes that are only a poll, sources or reaction card.",
+        ),
+      clipQuery: z
+        .string()
+        .describe(
+          "2 to 4 words to search for generic stock FOOTAGE behind this scene when it is not about one named person (e.g. 'boxing ring crowd', 'lagos traffic', 'football stadium night'). Empty string when the scene has an imageQuery or is a card.",
         ),
       durationSec: z.number().describe("Estimated seconds to say this scene"),
     }),

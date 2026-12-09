@@ -11,6 +11,7 @@ import {
   type JobPatch,
   type NewDraft,
   type NewJob,
+  type Scene,
   type Platform,
   type ReviewChannel,
   type ReviewInput,
@@ -81,6 +82,10 @@ export class SupabaseRepository implements Repository {
     const column = /^[0-9a-f-]{36}$/i.test(idOrSlug) ? "id" : "slug";
     const row = unwrap(await this.db.from("drafts").select(DRAFT_SELECT).eq(column, idOrSlug).maybeSingle(), "getDraft");
     return row ? toDraft(row as unknown as DraftRow) : null;
+  }
+
+  async setScenes(id: string, scenes: Scene[]): Promise<void> {
+    unwrap(await this.db.from("drafts").update({ scenes }).eq("id", id), "setScenes");
   }
 
   async deleteFailedDraft(id: string): Promise<boolean> {

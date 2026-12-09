@@ -81,6 +81,13 @@ export async function discardFailedDraftsAction(): Promise<ActionResult> {
   });
 }
 
+export async function rerenderDraftAction(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await reviews().rerenderDraft(DraftId.parse(id));
+    return "Rendering again with your footage. You'll get a Telegram message when it's ready.";
+  });
+}
+
 export async function retryDraftAction(id: string): Promise<ActionResult> {
   return run(async () => {
     await reviews().retryDraft(DraftId.parse(id));
