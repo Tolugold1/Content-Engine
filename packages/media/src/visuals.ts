@@ -5,7 +5,7 @@ export interface Visual {
   bytes: Buffer;
   contentType: string;
   credit: string;
-  source: "wikimedia" | "pexels";
+  source: "wikimedia" | "pexels" | "pixabay";
 }
 
 const USER_AGENT = "GoldenGistContentEngine/1.0 (automated video tool)";
@@ -120,14 +120,38 @@ async function fromPexels(query: string, count: number): Promise<Visual[]> {
   return found;
 }
 
+async function fromPixabay(query: string, count: number): Promise<Visual[]> {
+  const key = env().PIXABAY_API_KEY;
+  if (!key) return [];
+  const response = await fetch(
+    `https://pixabay.com/api/?${new URLSearchParams({ key, q: query, image_type: "photo", orientation: "vertical", per_page: String(Math.max(3, count)), safesearch: "true" })}`,
+    { signal: AbortSignal.timeout(15_000) },
+  );
+  if (!response.ok) return [];
+  const body = (await response.json()) as { hits?: Array<{ user?: string; largeImageURL: string }> };
+  const found: Visual[] = [];
+  for (const hit of (body.hits ?? []).slice(0, count)) {
+    try {
+      found.push({
+        ...(await download(hit.largeImageURL)),
+        credit: `Photo: ${hit.user ?? "Pixabay contributor"} / Pixabay`,
+        source: "pixabay",
+      });
+    } catch {
+      // skip a photo that will not download
+    }
+  }
+  return found;
+}
+
 /**
  * Finds up to `count` different photos for a scene so the video can cut between them: Wikimedia Commons
- * first (real people and places), then Pexels stock if a key is set. Returns fewer, or none, rather than
+ * first (real people and places), then Pexels and Pixabay stock if keys are set. Returns fewer, or none, rather than
  * throwing, so a missing photo never stops a video.
  */
 export async function findVisuals(query: string, count = 1): Promise<Visual[]> {
   const found: Visual[] = [];
-  for (const source of [fromWikimedia, fromPexels]) {
+  for (const source of [fromWikimedia, fromPexels, fromPixabay]) {
     if (found.length >= count) break;
     try {
       found.push(...(await source(query, count - found.length)));

@@ -33,6 +33,8 @@ const EnvSchema = z.object({
 
   /** Optional free stock photos for generic scenes (pexels.com/api). */
   PEXELS_API_KEY: optional,
+  /** Optional free stock photos and clips (pixabay.com/api/docs); used when Pexels has no key or no match. */
+  PIXABAY_API_KEY: optional,
 
   X_BEARER_TOKEN: optional,
   YOUTUBE_API_KEY: optional,

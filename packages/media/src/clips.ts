@@ -38,26 +38,74 @@ export function pickPexelsClip(videos: PexelsVideo[], minSeconds = 3): { url: st
   return null;
 }
 
-/** Finds generic stock footage (a crowd, a stadium, a street) on Pexels. Null when there is no key or no match. */
-export async function findClip(query: string, minSeconds = 3): Promise<Clip | null> {
+interface PixabayHit {
+  duration: number;
+  user?: string;
+  videos: Record<"large" | "medium" | "small" | "tiny", { url: string; width: number; height: number; size: number }>;
+}
+
+/** Prefers the large (1080p) file, falling back to smaller ones, within the download size cap. Exported for tests. */
+export function pickPixabayClip(hits: PixabayHit[], minSeconds = 3): { url: string; credit: string } | null {
+  for (const hit of hits) {
+    if (hit.duration < Math.max(3, minSeconds) || hit.duration > 40) continue;
+    const file = [hit.videos.large, hit.videos.medium, hit.videos.small].find(
+      (candidate) => candidate?.url && candidate.size <= MAX_CLIP_BYTES,
+    );
+    if (file) return { url: file.url, credit: `Video: ${hit.user ?? "Pixabay contributor"} / Pixabay` };
+  }
+  return null;
+}
+
+async function download(url: string): Promise<Buffer | null> {
+  const file = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!file.ok) return null;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  return bytes.length > MAX_CLIP_BYTES ? null : bytes;
+}
+
+async function fromPexels(query: string, minSeconds: number): Promise<Clip | null> {
   const key = env().PEXELS_API_KEY;
   if (!key) return null;
-  try {
-    const search = await fetch(
-      `https://api.pexels.com/videos/search?${new URLSearchParams({ query, orientation: "portrait", size: "medium", per_page: "8" })}`,
-      {
-        headers: { authorization: key },
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    if (!search.ok) return null;
-    const picked = pickPexelsClip(((await search.json()) as { videos?: PexelsVideo[] }).videos ?? [], minSeconds);
-    if (!picked) return null;
-    const file = await fetch(picked.url, { signal: AbortSignal.timeout(60_000) });
-    if (!file.ok) return null;
-    const bytes = Buffer.from(await file.arrayBuffer());
-    return bytes.length > MAX_CLIP_BYTES ? null : { bytes, credit: picked.credit };
-  } catch {
-    return null; // a missing clip never stops a video
+  const search = await fetch(
+    `https://api.pexels.com/videos/search?${new URLSearchParams({ query, orientation: "portrait", size: "medium", per_page: "8" })}`,
+    {
+      headers: { authorization: key },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!search.ok) return null;
+  const picked = pickPexelsClip(((await search.json()) as { videos?: PexelsVideo[] }).videos ?? [], minSeconds);
+  const bytes = picked ? await download(picked.url) : null;
+  return picked && bytes ? { bytes, credit: picked.credit } : null;
+}
+
+async function fromPixabay(query: string, minSeconds: number): Promise<Clip | null> {
+  const key = env().PIXABAY_API_KEY;
+  if (!key) return null;
+  const search = await fetch(
+    `https://pixabay.com/api/videos/?${new URLSearchParams({ key, q: query, per_page: "10", safesearch: "true" })}`,
+    {
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!search.ok) return null;
+  const picked = pickPixabayClip(((await search.json()) as { hits?: PixabayHit[] }).hits ?? [], minSeconds);
+  const bytes = picked ? await download(picked.url) : null;
+  return picked && bytes ? { bytes, credit: picked.credit } : null;
+}
+
+/**
+ * Finds generic stock footage (a crowd, a stadium, a street): Pexels first (portrait clips), then Pixabay.
+ * Null when no key is set or nothing matches. A missing clip never stops a video.
+ */
+export async function findClip(query: string, minSeconds = 3): Promise<Clip | null> {
+  for (const source of [fromPexels, fromPixabay]) {
+    try {
+      const clip = await source(query, minSeconds);
+      if (clip) return clip;
+    } catch {
+      // try the next source
+    }
   }
+  return null;
 }

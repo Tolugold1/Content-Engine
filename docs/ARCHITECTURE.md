@@ -159,7 +159,7 @@ stays readable, and its licence credit on screen. A scene with no photo found si
 split into `render-video` and `render-still` steps so a failure in one never repeats the other.
 
 Scenes that are not about one named person get a `clipQuery` instead (a crowd, a stadium, a street): the worker fetches a
-portrait MP4 from Pexels (needs `PEXELS_API_KEY`; long enough to cover the scene, at most 25 MB) and Remotion plays it
+MP4 from Pexels (`PEXELS_API_KEY`, portrait) or Pixabay (`PIXABAY_API_KEY`), whichever has a key and a match, long enough to cover the scene and at most 25 MB and Remotion plays it
 muted behind the scene. Footage and photos are fetched once through the R2 client and served to the renderer from
 `127.0.0.1` (with byte-range support for video), so the renderer never downloads from the internet.
 
