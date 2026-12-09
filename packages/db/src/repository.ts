@@ -4,8 +4,11 @@ import type {
   DraftMedia,
   DraftStatus,
   Evidence,
+  Job,
+  JobPatch,
   Metrics,
   NewDraft,
+  NewJob,
   Platform,
   ReviewChannel,
   ReviewInput,
@@ -76,6 +79,14 @@ export interface Repository {
   // Dashboard settings (single row; null until first saved)
   getSettings(): Promise<StoredSettings | null>;
   saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings>;
+
+  // Activity (progress and failures of background jobs)
+  startJob(job: NewJob): Promise<Job>;
+  updateJob(id: string, patch: JobPatch): Promise<void>;
+  /** Marks the job started by this Inngest run as failed; null when no such running job exists. */
+  failJobByRun(runId: string, note: string): Promise<Job | null>;
+  /** Newest first, only jobs started at or after `since`. */
+  listJobs(since: string, limit?: number): Promise<Job[]>;
 
   // Telegram conversation state
   getChatSession(chatId: string): Promise<ChatSession | null>;

@@ -6,6 +6,7 @@ import { Category, Platform, ReviewChannel } from "./schemas";
  *
  * scout/requested            dashboard "Scan now" -> trend scout (also runs on a schedule)
  * story/selected             trend scout -> draft producer (one event per story)
+ * draft/retry-requested  dashboard "Retry" on a failed draft -> voice and render run again
  * draft/ready                producer -> Telegram notification + review lifecycle
  *                            (Telegram always gets this; the dashboard reads the same row)
  * draft/reviewed             web or Telegram -> lifecycle resumes, other channel syncs
@@ -26,6 +27,7 @@ export const EVENT_SCHEMAS = {
     /** News items about the story found by the scout; they become evidence. */
     relatedNews: z.array(z.object({ url: z.string(), title: z.string(), outlet: z.string(), snippet: z.string().optional() })),
   }),
+  "draft/retry-requested": z.object({ draftId: z.string() }),
   "draft/ready": z.object({ draftId: z.string() }),
   "draft/reviewed": z.object({
     draftId: z.string(),

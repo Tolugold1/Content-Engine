@@ -5,6 +5,7 @@ import {
   QUICK_REJECT_REASONS,
   TEMPLATE_BY_TONE,
   type Draft,
+  type Job,
   type Platform,
 } from "@content-engine/core";
 import { encodeCallback } from "./callbacks";
@@ -42,6 +43,21 @@ export function draftCaption(draft: Draft, outcome?: string): string {
   ];
   if (outcome) lines.push("", outcome);
   return lines.join("\n").slice(0, 1020);
+}
+
+/** Sent when a background job fails, so a failure never depends on someone watching the terminal. */
+export function jobFailedMessage(job: Job, appUrl: string): BotMessage {
+  const what = job.kind === "scan" ? "Trend scan" : job.kind === "retry" ? "Retry" : "Video";
+  const link = job.draftId && appUrl.startsWith("https://") ? [[{ text: "Open in Studio", url: `${appUrl}/drafts/${job.draftId}` }]] : [];
+  return {
+    html: [
+      `⚠️ <b>${what} failed</b>: ${escapeHtml(job.title)}`,
+      `Stopped at: ${escapeHtml(job.step)}`,
+      `Reason: ${escapeHtml(job.note ?? "unknown")}`,
+      job.draftId ? "Open the draft on the dashboard to retry it." : "Fix the cause, then run Scan now again.",
+    ].join("\n"),
+    ...(link.length > 0 ? { replyMarkup: { inline_keyboard: link } } : {}),
+  };
 }
 
 export function draftReadyMessage(draft: Draft, appUrl: string): BotMessage {

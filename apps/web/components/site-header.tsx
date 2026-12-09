@@ -4,6 +4,7 @@ import { isConfigured } from "@content-engine/config";
 import { signOutAction } from "@/lib/auth/actions";
 import type { Viewer } from "@/lib/auth/session";
 import { isSampleMode, listDrafts } from "@/lib/data";
+import { ActivityPill } from "./activity-pill";
 import { NavLinks } from "./nav-links";
 
 export async function SiteHeader({ viewer }: { viewer: Viewer }) {
@@ -22,6 +23,7 @@ export async function SiteHeader({ viewer }: { viewer: Viewer }) {
         </Link>
         <NavLinks pendingCount={pending.length} />
         <div className="ml-auto flex items-center gap-2">
+          <ActivityPill />
           {isSampleMode() && (
             <span className="hidden rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-muted md:inline">Sample data</span>
           )}

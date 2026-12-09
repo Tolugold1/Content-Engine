@@ -1,14 +1,11 @@
 import { analyseReactions, checkClaims, researchStory, writeScript, type Dossier } from "@content-engine/ai";
-import { BRAND, errorMessage } from "@content-engine/core";
-import { buildNarration, getStorage, mediaKeys, rangeTimings, synthesizeVoice, wordsFromAlignment } from "@content-engine/media";
+import { errorMessage } from "@content-engine/core";
 import { events, inngest } from "@content-engine/services";
 import { searchReactions } from "@content-engine/sources";
-import { renderStillFile, renderVideoFile } from "@content-engine/video";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { activeCosts, aiContext, recordUsage, renderOptions, repo } from "../context";
-import { buildVideoProps, toNewDraft } from "../pipeline/draft";
+import { activeCosts, aiContext, recordUsage, repo } from "../context";
+import { toNewDraft } from "../pipeline/draft";
+import { finishJob, progress, reportJobFailure, startJob } from "../pipeline/jobs";
+import { voiceAndRender } from "../pipeline/render";
 
 /**
  * Draft producer: reactions -> research -> script -> claim check (one revision)
@@ -32,10 +29,12 @@ export const produceDraft = inngest.createFunction(
           note: errorMessage(error).slice(0, 300),
         });
       }
+      await reportJobFailure(event.data.run_id, error);
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, runId }) => {
     const story = event.data;
+    const job = await startJob(step, runId, { kind: "draft", title: story.title, step: "Starting" });
     const costs = await step.run("load-settings", () => activeCosts());
 
     const trend = await step.run("save-trend", () =>
@@ -45,12 +44,14 @@ export const produceDraft = inngest.createFunction(
       ),
     );
 
+    await progress(step, job.id, "Reading what people say on X");
     const reactions = await step.run("pull-reactions", async () => {
       const result = await searchReactions(story.searchQuery, costs.xReactionsPerStory);
       await recordUsage(trend.id, result.usage);
       return result.reactions;
     });
 
+    await progress(step, job.id, "Summarising the reactions");
     const analysis = await step.run("analyse-reactions", async () => {
       const result = await analyseReactions(aiContext(trend.id, costs), story, reactions);
       await repo().updateTrend(trend.id, {
@@ -62,6 +63,7 @@ export const produceDraft = inngest.createFunction(
       return result;
     });
 
+    await progress(step, job.id, "Researching the story");
     const evidence = await step.run("research", async () => {
       const research = await researchStory(aiContext(trend.id, costs), story);
       await repo().addEvidence(trend.id, research.evidence);
@@ -81,15 +83,19 @@ export const produceDraft = inngest.createFunction(
       evidence,
     };
 
+    await progress(step, job.id, "Writing the script");
     let script = await step.run("write-script", () => writeScript(aiContext(trend.id, costs), dossier));
+    await progress(step, job.id, "Checking every claim");
     let check = await step.run("check-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     if (!check.passed) {
+      await progress(step, job.id, "Rewriting after the claim check");
       const previous = script;
       const issues = check.issues;
       script = await step.run("revise-script", () => writeScript(aiContext(trend.id, costs), dossier, { previous, issues }));
       check = await step.run("recheck-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     }
 
+    await progress(step, job.id, "Saving the draft");
     const at = new Date().toISOString();
     const draft = await step.run("create-draft", () =>
       repo().createDraft(
@@ -111,47 +117,22 @@ export const produceDraft = inngest.createFunction(
         }),
       ),
     );
-    if (!check.passed) return { draftId: draft.id, status: "failed", issues: check.issues };
+    if (!check.passed) {
+      await step.run("finish-job", () =>
+        repo().updateJob(job.id, {
+          status: "failed",
+          step: "Claim check",
+          note: "Blocked: the claim check failed twice",
+          draftId: draft.id,
+        }),
+      );
+      return { draftId: draft.id, status: "failed", issues: check.issues };
+    }
+    await step.run("link-draft", () => repo().updateJob(job.id, { draftId: draft.id }));
 
-    const voice = await step.run("voice", async () => {
-      const narration = buildNarration([...draft.scenes.map((scene) => scene.text), BRAND.outro]);
-      const result = await synthesizeVoice(narration.text);
-      const key = mediaKeys.audio(draft.id);
-      await getStorage().put(key, result.audio, "audio/mpeg");
-      await recordUsage(trend.id, result.usage);
-      await repo().addTimelineEvent(draft.id, "voiced", `${result.durationSec.toFixed(1)}s`);
-      const timings = rangeTimings(narration, result.alignment);
-      return { key, scenes: timings.slice(0, -1), outro: timings.at(-1)!, words: wordsFromAlignment(result.alignment) };
-    });
-
-    const media = await step.run("render", async () => {
-      const storage = getStorage();
-      const audioUrl = await storage.signedUrl(voice.key, { expiresInSeconds: 3_600 });
-      const props = buildVideoProps(draft, voice, audioUrl);
-      const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
-      try {
-        const videoPath = path.join(dir, "video.mp4");
-        const stillPath = path.join(dir, "still.png");
-        await renderVideoFile(props, videoPath, renderOptions());
-        await renderStillFile(props, stillPath, renderOptions());
-        await storage.put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
-        await storage.put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
-        return { video: mediaKeys.video(draft.id), still: mediaKeys.still(draft.id), durationSec: props.durationSec };
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    });
-
-    await step.run("mark-ready", () =>
-      repo().transitionDraft(draft.id, {
-        from: ["rendering"],
-        to: "pending_review",
-        stage: "rendered",
-        media: { video: media.video, still: media.still, audio: voice.key },
-        durationSec: media.durationSec,
-      }),
-    );
+    await voiceAndRender(step, draft, job.id);
     await step.sendEvent("announce-draft", { name: "draft/ready", data: { draftId: draft.id } });
+    await finishJob(step, job.id, "Ready for review", draft.id);
     return { draftId: draft.id, status: "pending_review" };
   },
 );

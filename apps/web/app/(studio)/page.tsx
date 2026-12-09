@@ -6,6 +6,7 @@ import { DraftCard } from "@/components/draft-card";
 import { HeroEmblem } from "@/components/emblem";
 import { StatTile } from "@/components/stat-tile";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { ActivityPanel } from "@/components/activity-panel";
 import { ScanButton } from "@/components/scan-button";
 import { compactNumber, formatUsd, timeAgo } from "@/lib/format";
 import { getSourceHealth, listDrafts } from "@/lib/data";
@@ -88,6 +89,8 @@ export default async function StudioPage() {
         />
         <StatTile label="Spend this month" value={formatUsd(spend)} hint="LLM, voice and X data" icon={CircleDollarSign} />
       </section>
+
+      <ActivityPanel />
 
       {/* Needs review */}
       <section aria-labelledby="needs-review">

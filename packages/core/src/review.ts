@@ -37,6 +37,20 @@ export function blockingClaims(draft: Draft) {
   return draft.claims.filter((claim) => claim.verdict !== "supported");
 }
 
+/**
+ * Why a failed draft can't be retried, or null when it can. Drafts the claim
+ * check blocked are excluded: only those that failed in voice or render qualify (a missing key, a
+ * network error). A draft blocked by the claim check was stopped on purpose.
+ */
+export function retryBlocker(draft: Draft): string | null {
+  if (draft.status !== "failed") return `This draft is ${draft.status.replace("_", " ")}, not failed.`;
+  const claimCheckBlocked = draft.timeline.some((event) => event.stage === "failed" && event.note?.startsWith("Claim check failed"));
+  if (claimCheckBlocked || blockingClaims(draft).length > 0) {
+    return "The claim check blocked this script, so it can't be retried. Run a new scan instead.";
+  }
+  return null;
+}
+
 export function applyReview(draft: Draft, input: ReviewInput): Draft {
   if (draft.review) throw new ReviewConflictError(draft.review);
   if (draft.status !== "pending_review") {

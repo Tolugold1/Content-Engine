@@ -42,3 +42,9 @@ export async function getSettings() {
   await connection();
   return getSettingsView();
 }
+
+/** Activity from the last 24 hours (running, finished and failed jobs), newest first. */
+export async function getJobs() {
+  await connection();
+  return getRepository().listJobs(new Date(Date.now() - 86_400_000).toISOString(), 30);
+}

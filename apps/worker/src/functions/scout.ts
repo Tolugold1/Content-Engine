@@ -4,6 +4,7 @@ import { events, inngest } from "@content-engine/services";
 import { collectTrends } from "@content-engine/sources";
 import { cron } from "inngest";
 import { activeCosts, aiContext, recordUsage, repo } from "../context";
+import { finishJob, progress, reportJobFailure, startJob } from "../pipeline/jobs";
 import { scanDecision, selectStories, toSelectedEvent } from "../pipeline/select";
 
 /**
@@ -17,12 +18,15 @@ export const trendScout = inngest.createFunction(
     triggers: [cron(`TZ=${SCHEDULE.timezone} 5 * * * *`), events.scoutRequested],
     concurrency: 1,
     retries: 2,
+    onFailure: async ({ event, error }) => reportJobFailure(event.data.run_id, error),
   },
-  async ({ event, step }) => {
+  async ({ event, step, runId }) => {
     const costs = await step.run("load-settings", () => activeCosts());
     const decision = scanDecision(event.name === "scout/requested" ? "manual" : "schedule", costs, new Date(event.ts ?? Date.now()));
     if (!decision.scan) return { skipped: decision.reason };
 
+    const job = await startJob(step, runId, { kind: "scan", title: "Scanning sources", step: "Starting" });
+    await progress(step, job.id, "Collecting trends from your sources");
     const collected = await step.run("collect-sources", () => collectTrends(costs.sources));
 
     await step.run("record-source-health", async () => {
@@ -34,8 +38,16 @@ export const trendScout = inngest.createFunction(
       const made = await repo().countDraftsSince(startOfLocalDay(SCHEDULE.timezone));
       return costs.videosPerDay - made;
     });
-    if (remaining <= 0) return { selected: 0, reason: "Daily quota reached" };
-    if (collected.items.length === 0) return { selected: 0, reason: "No items from sources" };
+    if (remaining <= 0) {
+      await finishJob(step, job.id, "Daily video limit reached, so no new videos. Raise it in Settings.");
+      return { selected: 0, reason: "Daily quota reached" };
+    }
+    if (collected.items.length === 0) {
+      await finishJob(step, job.id, "No items came back from the sources.");
+      return { selected: 0, reason: "No items from sources" };
+    }
+
+    await progress(step, job.id, "Choosing the best stories");
 
     const stories = await step.run("triage-stories", async () => {
       const recent = await repo().recentTrendTitles(new Date(Date.now() - 48 * 3_600_000).toISOString());
@@ -49,6 +61,13 @@ export const trendScout = inngest.createFunction(
         selected.map((story) => ({ name: "story/selected" as const, data: toSelectedEvent(story, collected.items) })),
       );
     }
+    await finishJob(
+      step,
+      job.id,
+      selected.length > 0
+        ? `Found ${collected.items.length} items, started ${selected.length} video${selected.length === 1 ? "" : "s"}`
+        : `Found ${collected.items.length} items, nothing strong or new enough`,
+    );
     return { items: collected.items.length, candidates: stories.length, selected: selected.map((story) => story.title) };
   },
 );

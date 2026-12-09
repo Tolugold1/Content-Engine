@@ -66,3 +66,10 @@ export async function saveSettingsAction(costs: unknown): Promise<ActionResult> 
     return `Saved${saved.profile === "custom" ? "" : ` (${saved.profile})`}. Changes apply from the next scan.`;
   });
 }
+
+export async function retryDraftAction(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await reviews().retryDraft(DraftId.parse(id));
+    return "Retrying voice and video. You'll get a Telegram message when it's ready.";
+  });
+}

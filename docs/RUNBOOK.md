@@ -79,7 +79,8 @@ openssl rand -hex 32   # INNGEST_SIGNING_KEY (production, a different value)
    Save the database password somewhere safe; you only need it for backups.
 2. **Create the tables.** Open **SQL Editor → New query**, paste the whole of
    `supabase/migrations/20261121000000_init.sql`, press **Run**. Then do the same with
-   `supabase/migrations/20261208000000_app_settings.sql`. Both must say "Success. No rows returned".
+   `supabase/migrations/20261208000000_app_settings.sql`, then `20261209000000_grant_service_role.sql` and
+   `20261210000000_jobs.sql` (live progress). Each must say "Success. No rows returned".
 3. **Copy the keys** from **Project Settings → API Keys**:
    - Project URL → `SUPABASE_URL` (looks like `https://abcd1234.supabase.co`)
    - Publishable key (`sb_publishable_…`, or the legacy **anon** key) → `SUPABASE_ANON_KEY`
@@ -283,6 +284,7 @@ then open http://localhost:8288.
 | `trend-scout` ends with "Paused in Settings"                  | The engine is paused                                                                        | Settings → turn off Pause                                                                                                                            |
 | `trend-scout` ends with "Not a scan hour in Settings"         | Outside your scan hours (normal)                                                            | Nothing, or widen the hours on Settings                                                                                                              |
 | `trend-scout` ends with "Daily quota reached"                 | Videos per day already made today                                                           | Raise Videos per day on Settings, or wait for tomorrow                                                                                               |
+| A draft failed at voice or render                             | A missing key or a network error (the draft page says which)                                | Fix it, then open the draft and press **Retry**: only voice and video rerun, the paid script is kept                                                 |
 | A draft is marked failed                                      | Claims weren't supported by evidence after one rewrite (by design)                          | Nothing to fix; check its timeline on the draft page                                                                                                 |
 | A step fails naming a missing key                             | That key is empty in `.env`                                                                 | Fill it in (the message links the SETUP.md section) and recreate the containers                                                                      |
 | Rendering fails or the worker restarts                        | Not enough memory                                                                           | Use an 8 GB server                                                                                                                                   |
