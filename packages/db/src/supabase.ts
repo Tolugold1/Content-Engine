@@ -18,6 +18,7 @@ import {
   type StoredSettings,
   type UsageRecord,
 } from "@content-engine/core";
+import { retryingFetch } from "./retry-fetch";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   DRAFT_SELECT,
@@ -57,7 +58,10 @@ export class SupabaseRepository implements Repository {
   private readonly db: SupabaseClient;
 
   constructor(url: string, serviceRoleKey: string) {
-    this.db = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    this.db = createClient(url, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: retryingFetch() },
+    });
   }
 
   async listDrafts(filter: DraftFilter = {}): Promise<Draft[]> {

@@ -1,6 +1,7 @@
 import {
   CostSettingsSchema,
   Draft,
+  PipelineStage,
   Trend,
   type ChatSession,
   type Evidence,
@@ -149,6 +150,8 @@ export function toDraft(row: DraftRow): Draft {
     metrics: row.metrics.map((metric) => ({ ...metric, checkedAt: metric.checked_at })),
     timeline: [...row.events]
       .sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id)
+      // An unrecognised stage (say, from a newer worker) is skipped rather than breaking every page that lists drafts.
+      .filter((event) => PipelineStage.safeParse(event.stage).success)
       .map((event) => ({ stage: event.stage, at: event.at, ...(event.note ? { note: event.note } : {}) })),
   });
 }

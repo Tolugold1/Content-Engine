@@ -127,13 +127,19 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
   });
   const media = { ...video, ...still };
 
-  await step.run("mark-ready", () =>
-    repo().transitionDraft(draft.id, {
-      from: ["rendering"],
-      to: "pending_review",
-      stage: "rendered",
-      media: { video: media.video, still: media.still, audio: voice.key },
-      durationSec: media.durationSec,
-    }),
-  );
+  await step.run("mark-ready", async () => {
+    try {
+      await repo().transitionDraft(draft.id, {
+        from: ["rendering"],
+        to: "pending_review",
+        stage: "rendered",
+        media: { video: media.video, still: media.still, audio: voice.key },
+        durationSec: media.durationSec,
+      });
+    } catch (error) {
+      // A duplicate or replayed run may already have finished this draft; that is success, not a failure.
+      const current = await repo().getDraft(draft.id);
+      if (current?.status !== "pending_review") throw error;
+    }
+  });
 }
