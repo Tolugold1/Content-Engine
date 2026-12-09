@@ -49,6 +49,8 @@ export interface Repository {
   // Reads
   listDrafts(filter?: DraftFilter): Promise<Draft[]>;
   getDraft(idOrSlug: string): Promise<Draft | null>;
+  /** Deletes a failed draft and everything attached to it; false when it is missing or not failed. */
+  deleteFailedDraft(id: string): Promise<boolean>;
   recentTrendTitles(sinceIso: string): Promise<string[]>;
   countDraftsSince(sinceIso: string): Promise<number>;
   listUsage(sinceIso: string): Promise<UsageRecord[]>;

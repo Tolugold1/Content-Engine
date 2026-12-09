@@ -28,6 +28,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClaimStatusPill, PlatformPill, StatusBadge, ToneChip, VERDICT_LABEL } from "@/components/badges";
 import { CaptionCard } from "@/components/caption-card";
+import { DiscardButton } from "@/components/discard-button";
 import { MarkPosted } from "@/components/mark-posted";
 import { PhoneFrame } from "@/components/phone-frame";
 import { RetryButton } from "@/components/retry-button";
@@ -313,6 +314,9 @@ function DecisionPanel({ draft, blockedCount, telegramAt }: { draft: Draft; bloc
       <Banner icon={<XCircle className="h-5 w-5 text-bad" aria-hidden />} title="This one failed">
         {failure?.note ?? "The pipeline stopped before rendering."}
         {blocker ? <span className="mt-2 block text-xs text-muted">{blocker}</span> : <RetryButton draftId={draft.id} />}
+        <div className="mt-3">
+          <DiscardButton draftId={draft.id} />
+        </div>
       </Banner>
     );
   }

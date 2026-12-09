@@ -49,3 +49,19 @@ describe("retryDraft", () => {
     expect((await repo.getDraft(id))?.status).toBe("failed");
   });
 });
+
+describe("discarding failed drafts", () => {
+  it("deletes only failed drafts, and reports unknown ones", async () => {
+    const repo = new MemoryRepository();
+    const [pending] = await repo.listDrafts({ status: "pending_review" });
+    const [failed] = await repo.listDrafts({ status: "failed" });
+    if (!pending || !failed) throw new Error("sample drafts missing");
+    const service = createReviewService(repo);
+
+    await expect(service.discardDraft(pending.id)).rejects.toBeInstanceOf(ReviewRuleError);
+    await expect(service.discardDraft("nope")).rejects.toBeInstanceOf(DraftNotFoundError);
+    await service.discardDraft(failed.id);
+    expect(await repo.getDraft(failed.id)).toBeNull();
+    expect(await service.discardFailedDrafts()).toBe((await repo.listDrafts({ status: "failed" })).length + 0);
+  });
+});

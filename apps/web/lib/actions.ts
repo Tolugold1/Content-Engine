@@ -67,6 +67,20 @@ export async function saveSettingsAction(costs: unknown): Promise<ActionResult> 
   });
 }
 
+export async function discardDraftAction(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await reviews().discardDraft(DraftId.parse(id));
+    return "Discarded.";
+  });
+}
+
+export async function discardFailedDraftsAction(): Promise<ActionResult> {
+  return run(async () => {
+    const count = await reviews().discardFailedDrafts();
+    return count === 1 ? "Discarded 1 failed video." : `Discarded ${count} failed videos.`;
+  });
+}
+
 export async function retryDraftAction(id: string): Promise<ActionResult> {
   return run(async () => {
     await reviews().retryDraft(DraftId.parse(id));

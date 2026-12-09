@@ -78,6 +78,14 @@ export class MemoryRepository implements Repository {
     return draft ? this.withCost(draft) : null;
   }
 
+  async deleteFailedDraft(id: string): Promise<boolean> {
+    const index = this.state.drafts.findIndex((item) => item.id === id && item.status === "failed");
+    if (index < 0) return false;
+    this.state.drafts.splice(index, 1);
+    for (const job of this.state.jobs) if (job.draftId === id) job.draftId = null;
+    return true;
+  }
+
   async recentTrendTitles(sinceIso: string): Promise<string[]> {
     return [...this.state.trends.values()].filter((trend) => trend.detectedAt >= sinceIso).map((trend) => trend.title);
   }

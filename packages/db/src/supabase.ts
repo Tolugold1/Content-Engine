@@ -79,6 +79,11 @@ export class SupabaseRepository implements Repository {
     return row ? toDraft(row as unknown as DraftRow) : null;
   }
 
+  async deleteFailedDraft(id: string): Promise<boolean> {
+    const rows = unwrap(await this.db.from("drafts").delete().eq("id", id).eq("status", "failed").select("id"), "deleteFailedDraft");
+    return (rows ?? []).length > 0;
+  }
+
   async recentTrendTitles(sinceIso: string): Promise<string[]> {
     const rows = unwrap(await this.db.from("trends").select("title").gte("detected_at", sinceIso), "recentTrendTitles");
     return rows.map((row) => String(row.title));

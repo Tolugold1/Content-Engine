@@ -2,6 +2,7 @@ import { DraftStatus, TEMPLATE_BY_TONE, Tone } from "@content-engine/core";
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DiscardButton } from "@/components/discard-button";
 import { DraftCard } from "@/components/draft-card";
 import { dayLabel, STATUS_LABEL } from "@/lib/format";
 import { listDrafts } from "@/lib/data";
@@ -78,6 +79,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
           ))}
         </div>
       </div>
+
+      {status === "failed" && drafts.length > 0 && <DiscardButton count={drafts.length} />}
 
       {drafts.length === 0 ? (
         <div className="glass rounded-[24px] p-10 text-center text-muted">
