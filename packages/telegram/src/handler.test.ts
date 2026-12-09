@@ -152,3 +152,25 @@ describe("jobFailedMessage", () => {
     expect(jobFailedMessage(job, "http://localhost:3000").replyMarkup).toBeUndefined();
   });
 });
+
+describe("TelegramClient.sendVideo", () => {
+  it("uploads the file as multipart so Telegram never has to fetch our storage", async () => {
+    const { TelegramClient } = await import("./client");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, result: { message_id: 9, chat: { id: 1 } } })));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const sent = await new TelegramClient("TOKEN").sendVideo("42", Buffer.from("mp4-bytes"), "caption", {
+        replyMarkup: { inline_keyboard: [[{ text: "Open", url: "https://example.com" }]] },
+      });
+      expect(sent.message_id).toBe(9);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toContain("/sendVideo");
+      const form = init.body as FormData;
+      expect(form.get("chat_id")).toBe("42");
+      expect((form.get("video") as File).name).toBe("golden-gist.mp4");
+      expect(JSON.parse(String(form.get("reply_markup")))).toHaveProperty("inline_keyboard");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -22,9 +22,10 @@ export const notifyDraftReady = inngest.createFunction(
     return step.run("send-preview", async () => {
       const draft = await repo().getDraft(event.data.draftId);
       if (!draft?.media.video) return { skipped: "Draft has no video" };
-      const videoUrl = await getStorage().signedUrl(draft.media.video, { expiresInSeconds: 3_600 });
+      // Upload the file itself: Telegram's servers often cannot fetch a signed storage link.
+      const video = await getStorage().get(draft.media.video);
       const message = draftReadyMessage(draft, env().APP_URL);
-      const sent = await bot.client.sendVideo(bot.chatId, videoUrl, message.html, { replyMarkup: message.replyMarkup });
+      const sent = await bot.client.sendVideo(bot.chatId, video, message.html, { replyMarkup: message.replyMarkup });
       await repo().setTelegramMessage(draft.id, bot.chatId, sent.message_id);
       await repo().addTimelineEvent(draft.id, "notified_telegram", "Preview sent with Approve / Edit / Reject buttons");
       return { messageId: sent.message_id };
