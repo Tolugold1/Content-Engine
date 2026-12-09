@@ -7,7 +7,10 @@ import {
   type ChatSession,
   type Draft,
   type Evidence,
+  type Job,
+  type JobPatch,
   type NewDraft,
+  type NewJob,
   type Platform,
   type ReviewChannel,
   type ReviewInput,
@@ -23,6 +26,7 @@ import {
   toChatSession,
   toDraft,
   toEvidence,
+  toJob,
   toSourceHealth,
   toStoredSettings,
   toTrend,
@@ -40,6 +44,11 @@ interface PostgrestError {
 function unwrap<T>(result: { data: T | null; error: PostgrestError | null }, context: string): T {
   if (result.error) throw new Error(`${context}: ${result.error.message}`);
   return result.data as T;
+}
+
+function jobColumns(patch: JobPatch): Record<string, unknown> {
+  const { draftId, ...rest } = patch;
+  return { ...rest, ...(draftId !== undefined ? { draft_id: draftId } : {}) };
 }
 
 /** Production repository backed by Supabase Postgres (service role, server-side only). */
@@ -271,6 +280,50 @@ export class SupabaseRepository implements Repository {
       "saveSettings",
     ) as Record<string, unknown>;
     return toStoredSettings(row);
+  }
+
+  async startJob(job: NewJob): Promise<Job> {
+    const row = unwrap(
+      await this.db
+        .from("jobs")
+        .insert({ kind: job.kind, title: job.title, step: job.step, run_id: job.runId ?? null, draft_id: job.draftId ?? null })
+        .select()
+        .single(),
+      "startJob",
+    ) as Record<string, unknown>;
+    return toJob(row);
+  }
+
+  async updateJob(id: string, patch: JobPatch): Promise<void> {
+    unwrap(
+      await this.db
+        .from("jobs")
+        .update({ ...jobColumns(patch), updated_at: new Date().toISOString() })
+        .eq("id", id),
+      "updateJob",
+    );
+  }
+
+  async failJobByRun(runId: string, note: string): Promise<Job | null> {
+    const row = unwrap(
+      await this.db
+        .from("jobs")
+        .update({ status: "failed", note, updated_at: new Date().toISOString() })
+        .eq("run_id", runId)
+        .eq("status", "running")
+        .select()
+        .maybeSingle(),
+      "failJobByRun",
+    );
+    return row ? toJob(row as Record<string, unknown>) : null;
+  }
+
+  async listJobs(since: string, limit = 30): Promise<Job[]> {
+    const rows = unwrap(
+      await this.db.from("jobs").select("*").gte("started_at", since).order("started_at", { ascending: false }).limit(limit),
+      "listJobs",
+    );
+    return (rows ?? []).map((row) => toJob(row as Record<string, unknown>));
   }
 
   async getChatSession(chatId: string): Promise<ChatSession | null> {

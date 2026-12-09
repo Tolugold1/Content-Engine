@@ -118,3 +118,21 @@ describe("MemoryRepository settings", () => {
     expect((await repo.getSettings())?.costs.videosPerDay).toBe(1);
   });
 });
+
+describe("activity jobs", () => {
+  it("tracks a job from start to failure by run id, newest first", async () => {
+    const repo = new MemoryRepository({ seed: false });
+    const first = await repo.startJob({ kind: "draft", title: "Derby tonight", step: "Pulling reactions", runId: "run_1" });
+    await repo.updateJob(first.id, { step: "Writing the script" });
+    const second = await repo.startJob({ kind: "scan", title: "Scanning sources", step: "Collecting sources", runId: "run_2" });
+
+    const failed = await repo.failJobByRun("run_1", "storage is not configured");
+    expect(failed).toMatchObject({ id: first.id, status: "failed", step: "Writing the script", note: "storage is not configured" });
+    expect(await repo.failJobByRun("run_1", "again")).toBeNull(); // already finished
+    expect(await repo.failJobByRun("unknown", "x")).toBeNull();
+
+    const listed = await repo.listJobs(new Date(Date.now() - 60_000).toISOString());
+    expect(listed.map((job) => job.id)).toEqual([second.id, first.id]);
+    expect(await repo.listJobs(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
+  });
+});

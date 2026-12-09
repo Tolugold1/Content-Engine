@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { decodeCallback, encodeCallback } from "./callbacks";
 import type { Update } from "./client";
 import { createUpdateHandler } from "./handler";
-import { draftCaption, escapeHtml, postingKitMessages } from "./messages";
+import { draftCaption, escapeHtml, jobFailedMessage, postingKitMessages } from "./messages";
 
 const CHAT = "42";
 
@@ -123,5 +123,32 @@ describe("message builders", () => {
     expect(escapeHtml("<b>&</b>")).toBe("&lt;b&gt;&amp;&lt;/b&gt;");
     expect(draftCaption({ ...draft, title: "x".repeat(2000) }).length).toBeLessThanOrEqual(1024);
     expect(postingKitMessages(draft, "18:30")).toHaveLength(6);
+  });
+});
+
+describe("jobFailedMessage", () => {
+  const job = {
+    id: "j1",
+    kind: "draft" as const,
+    title: "Fuel <price> story",
+    status: "failed" as const,
+    step: "Rendering the video",
+    note: "R2 upload refused",
+    draftId: "d1",
+    startedAt: "2026-12-09T10:00:00.000Z",
+    updatedAt: "2026-12-09T10:01:00.000Z",
+  };
+
+  it("names what failed, where and why, escaping the title", () => {
+    const message = jobFailedMessage(job, "https://studio.example.com");
+    expect(message.html).toContain("Video failed");
+    expect(message.html).toContain("Fuel &lt;price&gt; story");
+    expect(message.html).toContain("Rendering the video");
+    expect(message.html).toContain("R2 upload refused");
+    expect(JSON.stringify(message.replyMarkup)).toContain("https://studio.example.com/drafts/d1");
+  });
+
+  it("omits the button on a local http URL", () => {
+    expect(jobFailedMessage(job, "http://localhost:3000").replyMarkup).toBeUndefined();
   });
 });

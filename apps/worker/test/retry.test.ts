@@ -41,5 +41,7 @@ describe("retry-draft workflow", () => {
     const draft = await repo.getDraft(draftId);
     expect(draft?.status).toBe("pending_review");
     expect(draft?.media).toEqual({ video: "drafts/x/video.mp4", still: "drafts/x/still.png", audio: "drafts/x/voice.mp3" });
+    const [job] = await repo.listJobs(new Date(Date.now() - 60_000).toISOString());
+    expect(job).toMatchObject({ kind: "retry", status: "succeeded", draftId });
   });
 });

@@ -86,6 +86,7 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 | POST   | `/api/drafts/:id/retry`               | 202, reruns voice and render for a draft that failed there; 422 if not failed or blocked by the claim check |
 | POST   | `/api/scans`                          | 202, asks the scout to run now                                                                              |
 | GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved                           |
+| GET    | `/api/jobs`                           | Scans and videos running, finished or failed in the last 24 hours (the dashboard polls this)                |
 | PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                  |
 | GET    | `/api/health`                         | Which integrations are configured (public)                                                                  |
 | POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                                                    |
@@ -107,6 +108,9 @@ check it again (`apps/web/lib/auth`). The rules are pure functions with unit tes
 `create_draft`, `transition_draft`, `review_draft`, `edit_caption`, `record_post`.
 `supabase/migrations/20261208000000_app_settings.sql`: `app_settings`, a single row (`id = 1`, enforced by a check)
 holding the cost settings as validated JSON. RLS is on everywhere; only the server-side service role reads or writes.
+`supabase/migrations/20261210000000_jobs.sql`: `jobs`, one row per scan, video or retry with its current step. The worker
+updates it inside Inngest steps; on failure the worker marks it failed and sends a Telegram alert. The dashboard polls
+`/api/jobs` (3s while something runs, 15s idle), shows the Activity panel and raises a toast when a job finishes or fails.
 
 ## Cost settings
 

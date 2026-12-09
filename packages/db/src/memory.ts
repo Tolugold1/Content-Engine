@@ -7,7 +7,10 @@ import {
   type ChatSession,
   type Draft,
   type Evidence,
+  type Job,
+  type JobPatch,
   type NewDraft,
+  type NewJob,
   type Platform,
   type ReviewChannel,
   type SourceHealth,
@@ -26,9 +29,14 @@ interface MemoryState {
   sessions: Map<string, ChatSession>;
   health: Map<string, SourceHealth>;
   settings: StoredSettings | null;
+  jobs: Array<Job & { runId: string | null }>;
 }
 
 const now = () => new Date().toISOString();
+
+function toPublicJob({ runId: _runId, ...job }: Job & { runId: string | null }): Job {
+  return { ...job };
+}
 
 /** In-memory repository for sample mode and tests. Same rules as production. */
 export class MemoryRepository implements Repository {
@@ -44,6 +52,7 @@ export class MemoryRepository implements Repository {
       sessions: new Map(),
       health: new Map(),
       settings: null,
+      jobs: [],
     };
   }
 
@@ -198,6 +207,44 @@ export class MemoryRepository implements Repository {
   async saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings> {
     this.state.settings = { ...structuredClone(settings), updatedAt: now() };
     return structuredClone(this.state.settings);
+  }
+
+  async startJob(job: NewJob): Promise<Job> {
+    const at = now();
+    const created = {
+      id: randomUUID(),
+      kind: job.kind,
+      title: job.title,
+      status: "running" as const,
+      step: job.step,
+      note: null,
+      draftId: job.draftId ?? null,
+      startedAt: at,
+      updatedAt: at,
+      runId: job.runId ?? null,
+    };
+    this.state.jobs.push(created);
+    return toPublicJob(created);
+  }
+
+  async updateJob(id: string, patch: JobPatch): Promise<void> {
+    const job = this.state.jobs.find((item) => item.id === id);
+    if (job) Object.assign(job, patch, { updatedAt: now() });
+  }
+
+  async failJobByRun(runId: string, note: string): Promise<Job | null> {
+    const job = this.state.jobs.find((item) => item.runId === runId && item.status === "running");
+    if (!job) return null;
+    Object.assign(job, { status: "failed", note, updatedAt: now() });
+    return toPublicJob(job);
+  }
+
+  async listJobs(since: string, limit = 30): Promise<Job[]> {
+    return [...this.state.jobs]
+      .reverse() // newest first (jobs are appended in start order)
+      .filter((job) => job.startedAt >= since)
+      .slice(0, limit)
+      .map(toPublicJob);
   }
 
   async getChatSession(chatId: string): Promise<ChatSession | null> {

@@ -4,6 +4,7 @@ import { events, inngest } from "@content-engine/services";
 import { searchReactions } from "@content-engine/sources";
 import { activeCosts, aiContext, recordUsage, repo } from "../context";
 import { toNewDraft } from "../pipeline/draft";
+import { finishJob, progress, reportJobFailure, startJob } from "../pipeline/jobs";
 import { voiceAndRender } from "../pipeline/render";
 
 /**
@@ -28,10 +29,12 @@ export const produceDraft = inngest.createFunction(
           note: errorMessage(error).slice(0, 300),
         });
       }
+      await reportJobFailure(event.data.run_id, error);
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, runId }) => {
     const story = event.data;
+    const job = await startJob(step, runId, { kind: "draft", title: story.title, step: "Starting" });
     const costs = await step.run("load-settings", () => activeCosts());
 
     const trend = await step.run("save-trend", () =>
@@ -41,12 +44,14 @@ export const produceDraft = inngest.createFunction(
       ),
     );
 
+    await progress(step, job.id, "Reading what people say on X");
     const reactions = await step.run("pull-reactions", async () => {
       const result = await searchReactions(story.searchQuery, costs.xReactionsPerStory);
       await recordUsage(trend.id, result.usage);
       return result.reactions;
     });
 
+    await progress(step, job.id, "Summarising the reactions");
     const analysis = await step.run("analyse-reactions", async () => {
       const result = await analyseReactions(aiContext(trend.id, costs), story, reactions);
       await repo().updateTrend(trend.id, {
@@ -58,6 +63,7 @@ export const produceDraft = inngest.createFunction(
       return result;
     });
 
+    await progress(step, job.id, "Researching the story");
     const evidence = await step.run("research", async () => {
       const research = await researchStory(aiContext(trend.id, costs), story);
       await repo().addEvidence(trend.id, research.evidence);
@@ -77,15 +83,19 @@ export const produceDraft = inngest.createFunction(
       evidence,
     };
 
+    await progress(step, job.id, "Writing the script");
     let script = await step.run("write-script", () => writeScript(aiContext(trend.id, costs), dossier));
+    await progress(step, job.id, "Checking every claim");
     let check = await step.run("check-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     if (!check.passed) {
+      await progress(step, job.id, "Rewriting after the claim check");
       const previous = script;
       const issues = check.issues;
       script = await step.run("revise-script", () => writeScript(aiContext(trend.id, costs), dossier, { previous, issues }));
       check = await step.run("recheck-claims", () => checkClaims(aiContext(trend.id, costs), script, evidence));
     }
 
+    await progress(step, job.id, "Saving the draft");
     const at = new Date().toISOString();
     const draft = await step.run("create-draft", () =>
       repo().createDraft(
@@ -107,10 +117,22 @@ export const produceDraft = inngest.createFunction(
         }),
       ),
     );
-    if (!check.passed) return { draftId: draft.id, status: "failed", issues: check.issues };
+    if (!check.passed) {
+      await step.run("finish-job", () =>
+        repo().updateJob(job.id, {
+          status: "failed",
+          step: "Claim check",
+          note: "Blocked: the claim check failed twice",
+          draftId: draft.id,
+        }),
+      );
+      return { draftId: draft.id, status: "failed", issues: check.issues };
+    }
+    await step.run("link-draft", () => repo().updateJob(job.id, { draftId: draft.id }));
 
-    await voiceAndRender(step, draft);
+    await voiceAndRender(step, draft, job.id);
     await step.sendEvent("announce-draft", { name: "draft/ready", data: { draftId: draft.id } });
+    await finishJob(step, job.id, "Ready for review", draft.id);
     return { draftId: draft.id, status: "pending_review" };
   },
 );

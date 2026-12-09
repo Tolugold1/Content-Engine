@@ -95,6 +95,8 @@ describe("produce-draft workflow", () => {
     expect(draft?.media).toEqual({ video: "drafts/x/video.mp4", still: "drafts/x/still.png", audio: "drafts/x/voice.mp3" });
     expect(draft?.evidence.map((e) => e.outlet).sort()).toEqual(["punchng.com", "vanguardngr.com"]);
     expect(draft?.trend.mood).toBe("hype");
+    const [job] = await repo.listJobs(new Date(Date.now() - 60_000).toISOString());
+    expect(job).toMatchObject({ kind: "draft", title: "Derby tonight", status: "succeeded", note: "Ready for review", draftId: draft?.id });
   });
 
   it("blocks the draft when claims fail twice and never voices it", async () => {
@@ -108,5 +110,7 @@ describe("produce-draft workflow", () => {
     const [draft] = await repo.listDrafts();
     expect(draft?.status).toBe("failed");
     expect(draft?.timeline.at(-1)?.note).toContain("Claim check failed twice");
+    const [job] = await repo.listJobs(new Date(Date.now() - 60_000).toISOString());
+    expect(job).toMatchObject({ status: "failed", note: "Blocked: the claim check failed twice", draftId: draft?.id });
   });
 });

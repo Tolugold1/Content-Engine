@@ -1,23 +1,21 @@
 import type { Draft } from "@content-engine/core";
 import { BRAND } from "@content-engine/core";
 import { buildNarration, getStorage, mediaKeys, rangeTimings, synthesizeVoice, wordsFromAlignment } from "@content-engine/media";
-import type { inngest } from "@content-engine/services";
 import { renderStillFile, renderVideoFile } from "@content-engine/video";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { recordUsage, renderOptions, repo } from "../context";
 import { buildVideoProps } from "./draft";
-
-/** The slice of Inngest's `step` these helpers use; each call is retried on its own. */
-type Step = Pick<Parameters<Parameters<typeof inngest.createFunction>[1]>[0]["step"], "run">;
+import { progress, type Step } from "./jobs";
 
 /**
  * Voice then render then mark ready, shared by the draft producer and by Retry
  * so both run exactly the same steps (and bill the same way).
  */
-export async function voiceAndRender(step: Step, draft: Draft): Promise<void> {
+export async function voiceAndRender(step: Step, draft: Draft, jobId: string): Promise<void> {
   const trendId = draft.trend.id;
+  await progress(step, jobId, "Recording your voice");
 
   const voice = await step.run("voice", async () => {
     const narration = buildNarration([...draft.scenes.map((scene) => scene.text), BRAND.outro]);
@@ -30,6 +28,7 @@ export async function voiceAndRender(step: Step, draft: Draft): Promise<void> {
     return { key, scenes: timings.slice(0, -1), outro: timings.at(-1)!, words: wordsFromAlignment(result.alignment) };
   });
 
+  await progress(step, jobId, "Rendering the video");
   const media = await step.run("render", async () => {
     const storage = getStorage();
     const audioUrl = await storage.signedUrl(voice.key, { expiresInSeconds: 3_600 });

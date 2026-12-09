@@ -4,6 +4,7 @@ import {
   Trend,
   type ChatSession,
   type Evidence,
+  type Job,
   type SourceHealth,
   type StoredSettings,
   type UsageRecord,
@@ -205,6 +206,20 @@ export function toStoredSettings(row: Record<string, unknown>): StoredSettings {
   return {
     profile: row.profile as StoredSettings["profile"],
     costs: CostSettingsSchema.parse(row.costs),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function toJob(row: Record<string, unknown>): Job {
+  return {
+    id: String(row.id),
+    kind: row.kind as Job["kind"],
+    title: String(row.title),
+    status: row.status as Job["status"],
+    step: String(row.step),
+    note: (row.note as string | null) ?? null,
+    draftId: (row.draft_id as string | null) ?? null,
+    startedAt: String(row.started_at),
     updatedAt: String(row.updated_at),
   };
 }

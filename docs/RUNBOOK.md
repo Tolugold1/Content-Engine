@@ -79,7 +79,8 @@ openssl rand -hex 32   # INNGEST_SIGNING_KEY (production, a different value)
    Save the database password somewhere safe; you only need it for backups.
 2. **Create the tables.** Open **SQL Editor → New query**, paste the whole of
    `supabase/migrations/20261121000000_init.sql`, press **Run**. Then do the same with
-   `supabase/migrations/20261208000000_app_settings.sql`. Both must say "Success. No rows returned".
+   `supabase/migrations/20261208000000_app_settings.sql`, then `20261209000000_grant_service_role.sql` and
+   `20261210000000_jobs.sql` (live progress). Each must say "Success. No rows returned".
 3. **Copy the keys** from **Project Settings → API Keys**:
    - Project URL → `SUPABASE_URL` (looks like `https://abcd1234.supabase.co`)
    - Publishable key (`sb_publishable_…`, or the legacy **anon** key) → `SUPABASE_ANON_KEY`
