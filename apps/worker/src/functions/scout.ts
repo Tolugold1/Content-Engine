@@ -5,7 +5,7 @@ import { collectTrends } from "@content-engine/sources";
 import { cron } from "inngest";
 import { activeCosts, aiContext, recordUsage, repo } from "../context";
 import { finishJob, progress, reportJobFailure, startJob } from "../pipeline/jobs";
-import { scanDecision, selectStories, toSelectedEvent } from "../pipeline/select";
+import { scanDecision, scanSummary, selectStories, toSelectedEvent } from "../pipeline/select";
 
 /**
  * Trend scout: wakes every hour (or on "Scan now"), checks the dashboard
@@ -61,13 +61,7 @@ export const trendScout = inngest.createFunction(
         selected.map((story) => ({ name: "story/selected" as const, data: toSelectedEvent(story, collected.items) })),
       );
     }
-    await finishJob(
-      step,
-      job.id,
-      selected.length > 0
-        ? `Found ${collected.items.length} items, started ${selected.length} video${selected.length === 1 ? "" : "s"}`
-        : `Found ${collected.items.length} items, nothing strong or new enough`,
-    );
+    await finishJob(step, job.id, scanSummary(collected.items.length, stories, selected, costs.minScore));
     return { items: collected.items.length, candidates: stories.length, selected: selected.map((story) => story.title) };
   },
 );

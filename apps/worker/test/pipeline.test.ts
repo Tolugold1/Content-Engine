@@ -76,3 +76,19 @@ describe("scan decision", () => {
     expect(scanDecision("manual", { ...lean, paused: true }, elevenLagos).scan).toBe(true);
   });
 });
+
+describe("scanSummary", () => {
+  const story = (title: string, score: number, alreadyCovered = false) =>
+    ({ title, summary: "", category: "news", isSerious: false, score, searchQuery: title, itemIndexes: [], alreadyCovered }) as never;
+
+  it("says why nothing started: no stories, all covered, or scores under the minimum", async () => {
+    const { scanSummary } = await import("../src/pipeline/select");
+    expect(scanSummary(295, [], [], 7)).toContain("none made a real story");
+    expect(scanSummary(295, [story("A", 9, true)], [], 7)).toContain("already covered");
+    const low = scanSummary(295, [story("Fuel price", 6.4), story("Wedding", 5)], [], 7);
+    expect(low).toContain("none scored 7 or more");
+    expect(low).toContain("Fuel price (6.4)");
+    expect(low).toContain("Settings");
+    expect(scanSummary(295, [story("A", 8)], [story("A", 8)], 7)).toBe("Found 295 items, started 1 video");
+  });
+});
