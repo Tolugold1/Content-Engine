@@ -40,6 +40,8 @@ export interface Update {
   callback_query?: CallbackQuery;
 }
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
 export class TelegramApiError extends Error {
   constructor(
     readonly method: string,
@@ -86,16 +88,34 @@ export class TelegramClient {
     });
   }
 
-  /** Sends a video by URL (Telegram fetches it). Captions are limited to 1024 characters. */
-  sendVideo(chatId: string, videoUrl: string, captionHtml: string, options: SendOptions = {}) {
-    return this.call<TelegramMessage>("sendVideo", {
-      chat_id: chatId,
-      video: videoUrl,
-      caption: captionHtml,
-      parse_mode: "HTML",
-      supports_streaming: true,
-      reply_markup: options.replyMarkup,
-    });
+  /**
+   * Sends a video. Pass the file's bytes to upload it from this machine (reliable: Telegram does not
+   * have to reach our storage), or a public URL for Telegram to fetch. Captions are limited to
+   * 1024 characters; bots may upload up to 50 MB.
+   */
+  async sendVideo(chatId: string, video: Uint8Array | string, captionHtml: string, options: SendOptions = {}) {
+    if (typeof video === "string") {
+      return this.call<TelegramMessage>("sendVideo", {
+        chat_id: chatId,
+        video,
+        caption: captionHtml,
+        parse_mode: "HTML",
+        supports_streaming: true,
+        reply_markup: options.replyMarkup,
+      });
+    }
+    if (video.byteLength > MAX_UPLOAD_BYTES) throw new TelegramApiError("sendVideo", "Video is over Telegram's 50 MB upload limit");
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    form.set("caption", captionHtml);
+    form.set("parse_mode", "HTML");
+    form.set("supports_streaming", "true");
+    if (options.replyMarkup) form.set("reply_markup", JSON.stringify(options.replyMarkup));
+    form.set("video", new Blob([new Uint8Array(video)], { type: "video/mp4" }), "golden-gist.mp4");
+    const response = await fetch(`${this.base}/sendVideo`, { method: "POST", body: form, signal: AbortSignal.timeout(120_000) });
+    const json = (await response.json()) as { ok: boolean; result?: TelegramMessage; description?: string; error_code?: number };
+    if (!json.ok) throw new TelegramApiError("sendVideo", json.description ?? response.statusText, json.error_code);
+    return json.result as TelegramMessage;
   }
 
   editMessageCaption(chatId: string, messageId: number, captionHtml: string, replyMarkup?: ReplyMarkup) {
