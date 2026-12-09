@@ -22,6 +22,23 @@ export function selectStories(stories: TriagedStory[], remaining: number, minSco
     .slice(0, remaining);
 }
 
+/**
+ * One sentence for the Activity panel saying what the scan found and, when nothing started, exactly why:
+ * no stories, all already covered, or the best score below the minimum from Settings.
+ */
+export function scanSummary(itemCount: number, stories: TriagedStory[], selected: TriagedStory[], minScore: number): string {
+  if (selected.length > 0) return `Found ${itemCount} items, started ${selected.length} video${selected.length === 1 ? "" : "s"}`;
+  if (stories.length === 0) return `Found ${itemCount} items but none made a real story.`;
+  const fresh = stories.filter((story) => !story.alreadyCovered).sort((a, b) => b.score - a.score);
+  if (fresh.length === 0)
+    return `Found ${itemCount} items and ${stories.length} stories, but all were already covered in the last 48 hours.`;
+  const top = fresh
+    .slice(0, 3)
+    .map((story) => `${story.title} (${story.score.toFixed(1)})`)
+    .join("; ");
+  return `Found ${itemCount} items and ${fresh.length} new stor${fresh.length === 1 ? "y" : "ies"}, but none scored ${minScore} or more. Best: ${top}. Lower the minimum score in Settings to make videos from these.`;
+}
+
 /** Builds the story/selected payload, carrying the scout's news items forward as evidence. */
 export function toSelectedEvent(story: TriagedStory, items: RawItem[]): EventPayloads["story/selected"] {
   const related = story.itemIndexes.map((index) => items[index]).filter((item): item is RawItem => Boolean(item));
