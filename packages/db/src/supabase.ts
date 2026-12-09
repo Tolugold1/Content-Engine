@@ -318,6 +318,30 @@ export class SupabaseRepository implements Repository {
     return row ? toJob(row as Record<string, unknown>) : null;
   }
 
+  async getJob(id: string): Promise<Job | null> {
+    const row = unwrap(await this.db.from("jobs").select("*").eq("id", id).maybeSingle(), "getJob");
+    return row ? toJob(row as Record<string, unknown>) : null;
+  }
+
+  async stopJob(id: string, note: string): Promise<Job | null> {
+    const row = unwrap(
+      await this.db
+        .from("jobs")
+        .update({ status: "failed", note, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("status", "running")
+        .select()
+        .maybeSingle(),
+      "stopJob",
+    );
+    return row ? toJob(row as Record<string, unknown>) : null;
+  }
+
+  async deleteJob(id: string): Promise<boolean> {
+    const rows = unwrap(await this.db.from("jobs").delete().eq("id", id).neq("status", "running").select("id"), "deleteJob");
+    return (rows ?? []).length > 0;
+  }
+
   async listJobs(since: string, limit = 30): Promise<Job[]> {
     const rows = unwrap(
       await this.db.from("jobs").select("*").gte("started_at", since).order("started_at", { ascending: false }).limit(limit),

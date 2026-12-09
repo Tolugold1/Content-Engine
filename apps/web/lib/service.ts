@@ -1,4 +1,4 @@
-import { createReviewService, type ReviewService } from "@content-engine/services";
+import { createJobService, createReviewService, type JobService, type ReviewService } from "@content-engine/services";
 
 let service: ReviewService | undefined;
 
@@ -6,4 +6,12 @@ let service: ReviewService | undefined;
 export function reviews(): ReviewService {
   service ??= createReviewService();
   return service;
+}
+
+let jobService: JobService | undefined;
+
+/** Stop and clear background jobs (Activity panel). */
+export function jobs(): JobService {
+  jobService ??= createJobService();
+  return jobService;
 }
