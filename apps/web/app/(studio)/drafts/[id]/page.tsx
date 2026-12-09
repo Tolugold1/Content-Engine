@@ -5,6 +5,7 @@ import {
   latestMetrics,
   PLATFORM_INFO,
   PLATFORMS,
+  retryBlocker,
   TEMPLATE_BY_TONE,
   type Draft,
 } from "@content-engine/core";
@@ -29,6 +30,7 @@ import { ClaimStatusPill, PlatformPill, StatusBadge, ToneChip, VERDICT_LABEL } f
 import { CaptionCard } from "@/components/caption-card";
 import { MarkPosted } from "@/components/mark-posted";
 import { PhoneFrame } from "@/components/phone-frame";
+import { RetryButton } from "@/components/retry-button";
 import { ReviewActions } from "@/components/review-actions";
 import { compactNumber, formatClock, formatDateTime, formatDuration, formatUsd, timeAgo } from "@/lib/format";
 import { getDraft } from "@/lib/data";
@@ -305,10 +307,12 @@ function DecisionPanel({ draft, blockedCount, telegramAt }: { draft: Draft; bloc
   }
 
   if (draft.status === "failed") {
-    const failure = draft.timeline.find((event) => event.stage === "failed");
+    const failure = draft.timeline.findLast((event) => event.stage === "failed");
+    const blocker = retryBlocker(draft);
     return (
       <Banner icon={<XCircle className="h-5 w-5 text-bad" aria-hidden />} title="This one failed">
         {failure?.note ?? "The pipeline stopped before rendering."}
+        {blocker ? <span className="mt-2 block text-xs text-muted">{blocker}</span> : <RetryButton draftId={draft.id} />}
       </Banner>
     );
   }
@@ -337,7 +341,7 @@ function Banner({ icon, title, children }: { icon: ReactNode; title: string; chi
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-black/40">{icon}</span>
       <div>
         <h2 className="font-display text-lg font-bold text-white">{title}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">{children}</p>
+        <div className="mt-1 text-sm leading-relaxed text-muted">{children}</div>
       </div>
     </section>
   );

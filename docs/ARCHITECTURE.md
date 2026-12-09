@@ -75,19 +75,20 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 
 ## REST API (owner session required)
 
-| Method | Path                                  | Result                                                                             |
-| ------ | ------------------------------------- | ---------------------------------------------------------------------------------- |
-| GET    | `/api/drafts?status=&tone=&q=&limit=` | Drafts, newest first                                                               |
-| GET    | `/api/drafts/:id`                     | One draft with claims, evidence, review, posts, metrics, timeline                  |
-| POST   | `/api/drafts/:id/review`              | `{decision:"approved"}` or `{decision:"rejected", reason}`; 409 if already decided |
-| PUT    | `/api/drafts/:id/captions/:platform`  | `{text}`; idempotent; 422 over the platform limit                                  |
-| PUT    | `/api/drafts/:id/posts/:platform`     | `{url}`; idempotent per platform                                                   |
-| GET    | `/api/drafts/:id/media/:kind`         | Video or still via a signed link; `?download=1` to save                            |
-| POST   | `/api/scans`                          | 202, asks the scout to run now                                                     |
-| GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved  |
-| PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid         |
-| GET    | `/api/health`                         | Which integrations are configured (public)                                         |
-| POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                           |
+| Method | Path                                  | Result                                                                                                      |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/drafts?status=&tone=&q=&limit=` | Drafts, newest first                                                                                        |
+| GET    | `/api/drafts/:id`                     | One draft with claims, evidence, review, posts, metrics, timeline                                           |
+| POST   | `/api/drafts/:id/review`              | `{decision:"approved"}` or `{decision:"rejected", reason}`; 409 if already decided                          |
+| PUT    | `/api/drafts/:id/captions/:platform`  | `{text}`; idempotent; 422 over the platform limit                                                           |
+| PUT    | `/api/drafts/:id/posts/:platform`     | `{url}`; idempotent per platform                                                                            |
+| GET    | `/api/drafts/:id/media/:kind`         | Video or still via a signed link; `?download=1` to save                                                     |
+| POST   | `/api/drafts/:id/retry`               | 202, reruns voice and render for a draft that failed there; 422 if not failed or blocked by the claim check |
+| POST   | `/api/scans`                          | 202, asks the scout to run now                                                                              |
+| GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved                           |
+| PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                  |
+| GET    | `/api/health`                         | Which integrations are configured (public)                                                                  |
+| POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                                                    |
 
 Errors use RFC 9457 problem details (`{type, title, status, detail}`). Without a session the API answers 401, and
 cross-site writes are refused with 403.

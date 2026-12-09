@@ -1,5 +1,5 @@
-import type { Draft, Platform, ReviewChannel, ReviewInput } from "@content-engine/core";
-import { getRepository, type Repository } from "@content-engine/db";
+import { retryBlocker, ReviewRuleError, type Draft, type Platform, type ReviewChannel, type ReviewInput } from "@content-engine/core";
+import { DraftNotFoundError, getRepository, type Repository } from "@content-engine/db";
 import { sendEvent } from "./inngest";
 
 /**
@@ -26,6 +26,35 @@ export function createReviewService(repo: Repository = getRepository()) {
       const post = draft.posts.find((item) => item.platform === platform);
       await sendEvent("draft/posted", { draftId, platform, url: post?.url ?? url });
       return draft;
+    },
+
+    /**
+     * Retries a draft that failed in voice or render. The failed -> rendering move is one guarded
+     * write, so a double click retries once; if the event can't be sent the draft goes back to failed.
+     */
+    async retryDraft(draftId: string): Promise<Draft> {
+      const draft = await repo.getDraft(draftId);
+      if (!draft) throw new DraftNotFoundError(draftId);
+      const blocker = retryBlocker(draft);
+      if (blocker) throw new ReviewRuleError(blocker);
+      const rendering = await repo.transitionDraft(draftId, {
+        from: ["failed"],
+        to: "rendering",
+        stage: "retried",
+        note: "Retry requested",
+      });
+      try {
+        await sendEvent("draft/retry-requested", { draftId });
+      } catch (error) {
+        await repo.transitionDraft(draftId, {
+          from: ["rendering"],
+          to: "failed",
+          stage: "failed",
+          note: "Could not start the retry. Try again.",
+        });
+        throw error;
+      }
+      return rendering;
     },
 
     async requestScan(requestedBy: "dashboard" | "cli"): Promise<void> {

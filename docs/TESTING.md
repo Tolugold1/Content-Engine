@@ -4,7 +4,7 @@
 
 ```bash
 pnpm install
-pnpm check        # format, lint, typecheck, 72 unit and integration tests
+pnpm check        # format, lint, typecheck, 78 unit and integration tests
 pnpm build        # production build of the dashboard
 ```
 
@@ -46,6 +46,7 @@ pnpm telegram:poll                                                 # Telegram wi
 | 8   | Post the MP4 by hand, tap **Mark TikTok as posted**, paste the link                                                                                                                          | Draft shows Posted; `track-metrics` waits 24h                                                                                          |
 | 9   | Wait 24h (to test sooner, save Settings once, then in the Supabase SQL Editor run `update app_settings set costs = jsonb_set(costs, '{metricsCheckpointHours}', '[0.05]');`, i.e. 3 minutes) | The bot asks for analytics screenshots; send one and the numbers appear under Performance                                              |
 | 10  | Insights page                                                                                                                                                                                | Spend by stage and cost per posted video are filled in                                                                                 |
+| 12  | Break a key (e.g. empty `R2_BUCKET`), Scan now, fix the key and restart the worker, open the failed draft and press **Retry**                                                                | The draft returns to Rendering, then appears in Review; Insights shows no second charge for research or the script                     |
 | 11  | Settings → pick **Lean**, turn on **Pause the engine**, save                                                                                                                                 | Insights shows the new settings; the next hourly `trend-scout` run in Inngest ends with "Paused in Settings"; **Scan now** still scans |
 
 ### Useful commands

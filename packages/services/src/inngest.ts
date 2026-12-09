@@ -8,6 +8,7 @@ export const inngest = new Inngest({ id: "content-engine" });
 export const events = {
   scoutRequested: eventType("scout/requested", { schema: EVENT_SCHEMAS["scout/requested"] }),
   storySelected: eventType("story/selected", { schema: EVENT_SCHEMAS["story/selected"] }),
+  draftRetryRequested: eventType("draft/retry-requested", { schema: EVENT_SCHEMAS["draft/retry-requested"] }),
   draftReady: eventType("draft/ready", { schema: EVENT_SCHEMAS["draft/ready"] }),
   draftReviewed: eventType("draft/reviewed", { schema: EVENT_SCHEMAS["draft/reviewed"] }),
   draftCaptionEdited: eventType("draft/caption-edited", { schema: EVENT_SCHEMAS["draft/caption-edited"] }),

@@ -151,3 +151,17 @@ describe("cost settings", () => {
     for (const model of CLAUDE_MODELS) expect(MODEL_PRICES).toHaveProperty(model);
   });
 });
+
+describe("retryBlocker", () => {
+  it("allows only failed drafts whose claims all passed", async () => {
+    const { createSampleDrafts } = await import("../../db/src/sample-data");
+    const { retryBlocker } = await import("./review");
+    const draft = createSampleDrafts()[0]!;
+    expect(retryBlocker(draft)).toMatch(/not failed/);
+    expect(retryBlocker({ ...draft, status: "failed" })).toBeNull();
+    expect(retryBlocker({ ...draft, status: "failed", claims: [{ ...draft.claims[0]!, verdict: "unsupported" }] })).toMatch(/claim check/);
+    expect(retryBlocker({ ...draft, status: "failed", claims: [] })).toBeNull(); // a script with no factual claims
+    const blocked = { stage: "failed" as const, at: draft.createdAt, note: "Claim check failed twice: misframed" };
+    expect(retryBlocker({ ...draft, status: "failed", timeline: [...draft.timeline, blocked] })).toMatch(/claim check/);
+  });
+});
