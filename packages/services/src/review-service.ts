@@ -57,6 +57,22 @@ export function createReviewService(repo: Repository = getRepository()) {
       return rendering;
     },
 
+    /** Deletes a failed draft (and its claims, events and job links). Only failed drafts can be discarded. */
+    async discardDraft(draftId: string): Promise<void> {
+      if (await repo.deleteFailedDraft(draftId)) return;
+      if (!(await repo.getDraft(draftId))) throw new DraftNotFoundError(draftId);
+      throw new ReviewRuleError("Only failed drafts can be discarded.");
+    },
+
+    /** Deletes every failed draft; returns how many. */
+    async discardFailedDrafts(): Promise<number> {
+      let count = 0;
+      for (const draft of await repo.listDrafts({ status: "failed", limit: 200 })) {
+        if (await repo.deleteFailedDraft(draft.id)) count += 1;
+      }
+      return count;
+    },
+
     async requestScan(requestedBy: "dashboard" | "cli"): Promise<void> {
       await sendEvent("scout/requested", { requestedBy });
     },

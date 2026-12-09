@@ -87,6 +87,7 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 | POST   | `/api/scans`                          | 202, asks the scout to run now                                                                              |
 | GET    | `/api/settings`                       | Cost settings in force, their preset (`standard`, `lean` or `custom`), last saved                           |
 | GET    | `/api/jobs`                           | Scans and videos running, finished or failed in the last 24 hours (the dashboard polls this)                |
+| DELETE | `/api/drafts/:id`                     | Discards a failed draft and everything attached to it (404 unknown, 422 when it is not failed)              |
 | POST   | `/api/jobs/:id/stop`                  | Stops a running job; the worker quits at its next step (or mid-render) and a rendering draft becomes failed |
 | DELETE | `/api/jobs/:id`                       | Removes a finished or failed job from the Activity list (422 while it is still running)                     |
 | PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                  |
