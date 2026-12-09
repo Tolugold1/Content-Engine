@@ -28,7 +28,12 @@ export async function synthesizeVoice(text: string): Promise<VoiceResult> {
       body: JSON.stringify({
         text,
         model_id: env().ELEVENLABS_MODEL_ID,
-        voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true },
+        voice_settings: {
+          stability: env().ELEVENLABS_STABILITY,
+          similarity_boost: env().ELEVENLABS_SIMILARITY,
+          style: env().ELEVENLABS_STYLE,
+          use_speaker_boost: true,
+        },
       }),
       signal: AbortSignal.timeout(120_000),
     },

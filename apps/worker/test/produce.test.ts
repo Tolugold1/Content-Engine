@@ -38,6 +38,7 @@ vi.mock("@content-engine/media", () => ({
   rangeTimings: vi.fn(),
   synthesizeVoice: vi.fn(),
   wordsFromAlignment: vi.fn(),
+  findVisual: vi.fn(),
 }));
 vi.mock("@content-engine/video", () => ({ renderVideoFile: vi.fn(), renderStillFile: vi.fn() }));
 
@@ -59,7 +60,9 @@ const event = {
 
 const mediaSteps = [
   { id: "voice", handler: () => ({ key: "drafts/x/voice.mp3", scenes: [], outro: { start: 7, end: 9 }, words: [] }) },
-  { id: "render", handler: () => ({ video: "drafts/x/video.mp4", still: "drafts/x/still.png", durationSec: 10.5 }) },
+  { id: "photos", handler: () => [] },
+  { id: "render-video", handler: () => ({ video: "drafts/x/video.mp4", durationSec: 10.5 }) },
+  { id: "render-still", handler: () => ({ still: "drafts/x/still.png" }) },
   { id: "announce-draft", handler: () => ({ ids: ["evt"] }) },
 ];
 

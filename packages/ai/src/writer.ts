@@ -2,7 +2,7 @@ import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v1";
+export const WRITER_PROMPT_VERSION = "writer-v2";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -12,6 +12,11 @@ export const ScriptSchema = z.object({
     z.object({
       text: z.string().describe("Spoken words for this scene"),
       visual: z.string().describe("Short instruction for the template, e.g. 'Kinetic title', 'Reaction card', 'Poll card', 'Source chips'"),
+      imageQuery: z
+        .string()
+        .describe(
+          "2 to 4 words to search for a real photo shown behind this scene: the specific person, team, place or event being discussed (e.g. 'Tyson Fury', 'Anthony Joshua', 'Wembley Stadium', 'Eagles Super'). Use a different subject per scene when the story has several. Empty string for scenes that are only a poll, sources or reaction card.",
+        ),
       durationSec: z.number().describe("Estimated seconds to say this scene"),
     }),
   ),
@@ -40,6 +45,7 @@ ${BRAND.voice.map((line) => `- ${line}`).join("\n")}
 
 Structure:
 - 4 to 6 scenes. Scene 1 is the hook: max 12 words, no greetings, no channel intro. The last scene asks the engagement question.
+- Every scene about a real person, team or place gets an imageQuery so the video shows real photos, not only text. Name the person, never a vague idea.
 - Do not write the outro; "${BRAND.outro}" is added automatically.
 - Tone: comedy for light celebrity gist (playful, punchy), hype for football (fast, energetic), explainer for serious news (calm, neutral, no jokes, mention that sources are on screen).
 

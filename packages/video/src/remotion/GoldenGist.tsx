@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { AbsoluteFill, Audio, Sequence, useVideoConfig } from "remotion";
 import type { VideoProps } from "../props";
 import { Background, BrandBar, BrandSting, Captions, chunkWords, Coin, ProgressBar, Watermark } from "./components";
+import { ScenePhoto } from "./photo";
 import { OutroCard, SceneVisual } from "./scenes";
 import { FONT, CREAM, GOLD, goldGradientText } from "./theme";
 
@@ -18,13 +19,15 @@ export function GoldenGist(props: VideoProps) {
     <AbsoluteFill>
       <Background accent={props.accent} />
       {props.audioUrl ? <Audio src={props.audioUrl} /> : null}
-      <BrandBar props={props} />
 
       {props.scenes.map((scene, index) => (
         <Sequence key={index} from={frames(scene.start)} durationInFrames={frames(scene.end - scene.start)} name={`Scene ${index + 1}`}>
+          {scene.image ? <ScenePhoto image={scene.image} frames={frames(scene.end - scene.start)} index={index} /> : null}
           <SceneVisual scene={scene} index={index} props={props} />
         </Sequence>
       ))}
+
+      <BrandBar props={props} />
 
       <Sequence from={frames(hookEnd - 0.2)} durationInFrames={frames(STING_SECONDS)} name="Brand sting">
         <BrandSting series={props.series} handle={props.handle} />
@@ -44,9 +47,11 @@ export function GoldenGist(props: VideoProps) {
 
 /** The still for feeds and thumbnails: same brand pieces, no motion. */
 export function GoldenGistStill(props: VideoProps) {
+  const photo = props.scenes.find((scene) => scene.image)?.image;
   return (
     <AbsoluteFill>
       <Background accent={props.accent} />
+      {photo ? <ScenePhoto image={photo} frames={1} index={0} /> : null}
       <BrandBar props={props} />
       <div style={{ position: "absolute", top: 560, width: "100%", padding: "0 80px", textAlign: "center", fontFamily: FONT }}>
         <div style={{ fontSize: 108, fontWeight: 900, lineHeight: 1.05, color: "#FFFFFF", textTransform: "uppercase" }}>{props.hook}</div>

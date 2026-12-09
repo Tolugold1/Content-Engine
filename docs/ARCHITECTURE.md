@@ -141,3 +141,14 @@ step by step.
 | Usage table instead of an external LLM-ops tool | One less service and key; cost per video comes from the same database                          |
 | One Remotion composition themed per tone        | Three templates without three copies of the code                                               |
 | Self-hosted Inngest                             | Durable waits (review, posting time, 24/72h metrics) with no extra account                     |
+
+## Photos in videos
+
+The writer gives each scene an `imageQuery` (the person, team or place discussed). The worker's `photos` step looks each
+one up on Wikimedia Commons (open licences only: CC0, public domain, CC BY, CC BY-SA; non-commercial, no-derivatives and
+fair-use files are skipped) and then on Pexels if `PEXELS_API_KEY` is set, stores the picture in R2 under
+`drafts/<id>/visual-<n>.jpg`, and passes signed links to Remotion. Each photo gets a slow zoom, dark gradients so text
+stays readable, and its licence credit on screen. A scene with no photo found simply keeps the text layout. Rendering is
+split into `render-video` and `render-still` steps so a failure in one never repeats the other.
+
+Not included: video clips and news-agency photos. Their licences do not allow automated reuse.
