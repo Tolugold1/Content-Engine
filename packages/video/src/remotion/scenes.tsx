@@ -55,6 +55,8 @@ export function SceneVisual({ scene, index, props }: { scene: VideoScene; index:
         </Pop>
       );
     case "sources":
+      // With no outlets there is nothing honest to show, so the scene is simply empty rather than carrying a disclaimer.
+      if (props.sources.length === 0) return null;
       return (
         <div style={{ ...TOP, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 22, padding: "0 70px" }}>
           <div
@@ -62,7 +64,7 @@ export function SceneVisual({ scene, index, props }: { scene: VideoScene; index:
           >
             SOURCES
           </div>
-          {(props.sources.length ? props.sources : ["Unconfirmed: social media only"]).slice(0, 4).map((source, i) => (
+          {props.sources.slice(0, 4).map((source, i) => (
             <Pop key={source} tone={props.tone} delay={i * 6}>
               <div
                 style={{
