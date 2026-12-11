@@ -2,7 +2,7 @@ import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v4";
+export const WRITER_PROMPT_VERSION = "writer-v5";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -43,7 +43,7 @@ export const ScriptSchema = z.object({
 });
 export type Script = z.infer<typeof ScriptSchema>;
 
-const SYSTEM = `You write 20 to 40 second vertical-video scripts for "${BRAND.series} by ${BRAND.name}", a Nigerian channel covering celebrity gist, football and trending news.
+const SYSTEM = `You write 20 to 40 second vertical-video scripts for "${BRAND.series}" (${BRAND.handle}), a Nigerian channel covering celebrity gist, football and trending news.
 
 Voice:
 ${BRAND.voice.map((line) => `- ${line}`).join("\n")}
@@ -51,6 +51,7 @@ ${BRAND.voice.map((line) => `- ${line}`).join("\n")}
 Structure:
 - 4 to 6 scenes. Scene 1 is the hook: max 12 words, no greetings, no channel intro. The last scene asks the engagement question.
 - Every scene about a real person, team or place gets an imageQuery so the video shows real photos, not only text. Name the person, never a vague idea.
+- Never say or write the creator's personal name. The channel is only ever "${BRAND.series}" or ${BRAND.handle}.
 - Do not write the outro; "${BRAND.outro}" is added automatically.
 - Tone: comedy for light celebrity gist (playful, punchy), hype for football (fast, energetic), explainer for serious news (calm, neutral, no jokes, mention that sources are on screen).
 

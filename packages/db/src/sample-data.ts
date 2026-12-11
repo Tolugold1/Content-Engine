@@ -76,7 +76,7 @@ const seeds: Seed[] = [
     caption: "Kezi B said small wedding, big love 💍 The aunties are NOT okay. Romantic or rude?",
     xText: "Kezi B's secret wedding has Naija Twitter in shambles 😂 Romantic or rude to the aunties? #GoldenGist",
     ytTitle: "Kezi B's SECRET wedding 💍 | Golden Gist",
-    hashtags: ["#GoldenGist", "#KeziBWedding", "#NaijaGist", "#Tolugold"],
+    hashtags: ["#GoldenGist", "#KeziBWedding", "#NaijaGist", "#Naija"],
     question: "Secret wedding: romantic or rude to the aunties?",
     claims: [
       { text: "Kezi B posted wedding photos on Friday night.", status: "confirmed", evidenceIds: ["e1", "e2"], verdict: "supported" },

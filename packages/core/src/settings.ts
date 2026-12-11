@@ -5,6 +5,8 @@
  */
 export const BRAND = {
   name: "Tolugold",
+  /** What viewers see on videos and posters. The creator's personal name is never shown publicly. */
+  handle: "@goldengist",
   series: "Golden Gist",
   hashtag: "#GoldenGist",
   gold: "#D4AF37",
