@@ -3,6 +3,7 @@ import {
   BRAND,
   fitCaption,
   PLATFORMS,
+  pickHashtags,
   slugify,
   TEMPLATE_BY_TONE,
   type Captions,
@@ -23,9 +24,17 @@ export function toNewDraft(input: {
   check: ClaimCheck;
   status: "rendering" | "failed";
   timeline: TimelineEvent[];
+  /** Topics trending in Nigeria right now; the ones about this story become hashtags. */
+  trending?: string[];
 }): NewDraft {
   const { script, check } = input;
-  const hashtags = [...new Set([BRAND.hashtag, ...script.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`))])].slice(0, 6);
+  const hashtags = pickHashtags({
+    title: script.title,
+    hook: script.hook,
+    category: input.category,
+    scriptTags: script.hashtags,
+    trending: input.trending ?? [],
+  });
   const captions = Object.fromEntries(PLATFORMS.map((platform) => [platform, fitCaption(platform, script.captions[platform])])) as Captions;
   const spokenSeconds = script.scenes.reduce((sum, scene) => sum + Math.max(1, scene.durationSec), 0);
 

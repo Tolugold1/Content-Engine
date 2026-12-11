@@ -57,7 +57,7 @@ describe("draft assembly", () => {
     });
     expect(Array.from(draft.captions.x).length).toBeLessThanOrEqual(280);
     expect(Array.from(draft.captions.youtube).length).toBeLessThanOrEqual(100);
-    expect(draft.hashtags).toEqual(["#GoldenGist", "#NaijaGist"]);
+    expect(draft.hashtags).toEqual(["#GoldenGist", "#NaijaGist", "#NaijaCelebrity", "#Naija"]);
     expect(draft.slug).toMatch(/^a-very-good-title-[0-9a-f]{6}$/);
     expect(draft.claims[0]).toMatchObject({ status: "reported", verdict: "supported" });
   });

@@ -135,6 +135,8 @@ export const PipelineStage = z.enum([
   "notified_telegram",
   "reviewed",
   "caption_edited",
+  "post_scheduled",
+  "post_failed",
   "posted",
   "metrics_pulled",
   "failed",

@@ -1,4 +1,5 @@
 import { featureStatus } from "@content-engine/config";
+import { connectedPlatforms } from "@content-engine/publishers";
 import { SCHEDULE } from "@content-engine/core";
 import type { Metadata } from "next";
 import { SettingsForm } from "@/components/settings-form";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const view = await getSettings();
   const features = featureStatus();
+  const connected = connectedPlatforms();
 
   return (
     <div className="space-y-8 pt-8 sm:pt-12">
@@ -33,6 +35,11 @@ export default async function SettingsPage() {
         timeZone={SCHEDULE.timezone}
         keys={{ xTrends: features.xApi, googleTrends: true, youtube: features.youtube, newsFeeds: true, fixtures: features.football }}
         xConfigured={features.xApi}
+        connected={{
+          youtube: connected.includes("youtube"),
+          instagram: connected.includes("instagram"),
+          tiktok: connected.includes("tiktok"),
+        }}
       />
     </div>
   );

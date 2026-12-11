@@ -1,7 +1,7 @@
 import { analyseReactions, checkClaims, researchStory, writeScript, type Dossier } from "@content-engine/ai";
 import { errorMessage } from "@content-engine/core";
 import { events, inngest } from "@content-engine/services";
-import { searchReactions } from "@content-engine/sources";
+import { fetchTrendingTopics, searchReactions } from "@content-engine/sources";
 import { activeCosts, aiContext, recordUsage, repo } from "../context";
 import { toNewDraft } from "../pipeline/draft";
 import { verificationNote, verifyStory } from "../pipeline/verify";
@@ -110,6 +110,7 @@ export const produceDraft = inngest.createFunction(
     }
 
     await progress(step, job.id, "Saving the draft");
+    const trending = await step.run("trending-topics", () => fetchTrendingTopics());
     const at = new Date().toISOString();
     const draft = await step.run("create-draft", () =>
       repo().createDraft(
@@ -118,6 +119,7 @@ export const produceDraft = inngest.createFunction(
           category: story.category,
           script,
           check,
+          trending,
           status: check.passed ? "rendering" : "failed",
           timeline: [
             { stage: "trend_detected", at: trend.detectedAt, note: story.sources.join(", ") },
