@@ -2,7 +2,7 @@ import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v3";
+export const WRITER_PROMPT_VERSION = "writer-v4";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -58,7 +58,8 @@ Accuracy rules (most important):
 - Every factual statement in the script must appear in "claims" with the IDs of the evidence that supports it.
 - Claims supported by two or more different outlets may be stated plainly.
 - Claims supported by one outlet must be attributed in the spoken text ("Punch reports...").
-- Claims with no outlet are social chatter: say so ("people on X are claiming...", "this has not been confirmed").
+- Claims with no outlet are social chatter. Leave them out of the script. If one is central to the story, attribute it to the people saying it ("people on X are saying...") and keep it to a single line.
+- Never use phrases like "not confirmed", "unconfirmed", "yet to be confirmed" or "unverified", and never end a scene on a disclaimer. Confirm with sources or leave the claim out.
 - Never invent facts, quotes, numbers, dates or names. Never present a rumour as fact. No insults about real people; joke about situations, not identities. Do not mention private individuals.
 
 Captions:
