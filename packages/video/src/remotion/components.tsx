@@ -30,25 +30,10 @@ export function Background({ accent }: { accent: string }) {
   );
 }
 
-export function BrandBar({ props }: { props: Pick<VideoProps, "series" | "templateName" | "accent"> }) {
+export function BrandBar({ props }: { props: Pick<VideoProps, "series"> }) {
   return (
     <div style={{ position: "absolute", top: 110, width: "100%", textAlign: "center", fontFamily: FONT }}>
       <div style={{ ...goldGradientText, fontSize: 54, fontWeight: 900, letterSpacing: 12 }}>{props.series.toUpperCase()}</div>
-      <div
-        style={{
-          display: "inline-block",
-          marginTop: 22,
-          padding: "12px 30px",
-          borderRadius: 999,
-          border: `3px solid ${props.accent}AA`,
-          background: `${props.accent}22`,
-          color: props.accent,
-          fontSize: 32,
-          fontWeight: 700,
-        }}
-      >
-        {props.templateName}
-      </div>
     </div>
   );
 }
