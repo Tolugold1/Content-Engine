@@ -2,7 +2,7 @@
 
 A pipeline that finds what Nigerian social media is talking about, writes short scripts in the Golden Gist style, checks
 every factual claim against sources, voices the script in a cloned voice, renders a vertical video and hands it to a
-human for approval on Telegram or the web dashboard. Nothing is posted without that approval; posting itself is manual.
+human for approval on Telegram or the web dashboard. Nothing is posted without that approval. Posting is manual by default; with auto-posting switched on in Settings, an approved video is published to the connected platforms at the next posting slot.
 
 The engine is generic; **Golden Gist by Tolugold** is its first brand (`packages/core/src/settings.ts`).
 
@@ -139,14 +139,14 @@ step by step.
 
 ## Decisions worth knowing
 
-| Decision                                        | Why                                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Workflow, not an autonomous agent               | Fixed steps are cheaper, testable and predictable; only research uses a tool loop (web search) |
-| Claim status computed in code                   | "Confirmed" must mean two outlets, not the model's opinion                                     |
-| Manual posting with a posting kit               | No platform audits; trending sounds and AI labels added by hand                                |
-| Usage table instead of an external LLM-ops tool | One less service and key; cost per video comes from the same database                          |
-| One Remotion composition themed per tone        | Three templates without three copies of the code                                               |
-| Self-hosted Inngest                             | Durable waits (review, posting time, 24/72h metrics) with no extra account                     |
+| Decision                                                 | Why                                                                                                                                                                              |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workflow, not an autonomous agent                        | Fixed steps are cheaper, testable and predictable; only research uses a tool loop (web search)                                                                                   |
+| Claim status computed in code                            | "Confirmed" must mean two outlets, not the model's opinion                                                                                                                       |
+| Manual posting with a posting kit, or optional auto-post | Manual needs no platform audits. Auto-post (`packages/publishers`, function `auto-post`) uploads at the posting slot once a platform is connected; failures fall back to the kit |
+| Usage table instead of an external LLM-ops tool          | One less service and key; cost per video comes from the same database                                                                                                            |
+| One Remotion composition themed per tone                 | Three templates without three copies of the code                                                                                                                                 |
+| Self-hosted Inngest                                      | Durable waits (review, posting time, 24/72h metrics) with no extra account                                                                                                       |
 
 ## Photos in videos
 

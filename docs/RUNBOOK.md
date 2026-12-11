@@ -166,6 +166,9 @@ Which model runs each step is chosen on the dashboard's Settings page later, not
 | `X_BEARER_TOKEN`              | step 9 or empty          | same                               | Optional, paid                                         |
 | `YOUTUBE_API_KEY`             | step 9 or empty          | same                               | Optional, free                                         |
 | `FOOTBALL_DATA_API_KEY`       | step 9 or empty          | same                               | Optional, free                                         |
+| `YOUTUBE_CLIENT_ID`           | Auto-posting, or empty   | same                               | Optional, enables posting to YouTube Shorts            |
+| `YOUTUBE_CLIENT_SECRET`       | Auto-posting, or empty   | same                               | Optional                                               |
+| `YOUTUBE_REFRESH_TOKEN`       | `pnpm connect:youtube`   | same                               | Optional                                               |
 | `REMOTION_BROWSER_EXECUTABLE` | empty                    | empty                              | Remotion brings its own browser                        |
 | `MIN_VERIFIED_OUTLETS`        | 2                        | 2                                  | Publishers that must report a story before a video     |
 | `PIXABAY_API_KEY`             | empty                    | optional                           | Free stock photos and clips if Pexels has no key       |
@@ -288,7 +291,35 @@ separate SSH key that can run **only** `deploy/deploy.sh`, nothing else.
 
 Deploys restart the containers, so a render in progress is interrupted and can be retried from the dashboard.
 
-## 13. Day to day
+## 13. Auto-posting (optional)
+
+With auto-posting on, an approved video is published by the app at the next posting slot
+(12:30, 18:30 or 21:00 Lagos time) instead of you posting it by hand. You still approve every video first.
+Switching it off in Settings before the slot cancels the post; if a post fails you get a Telegram message and
+can post by hand from the posting kit.
+
+**YouTube Shorts**
+
+1. Google Cloud console → your project → **APIs & Services → Library → YouTube Data API v3** (already enabled if you set up `YOUTUBE_API_KEY`).
+2. **OAuth consent screen:** User type **External**, add your own Google account under **Test users**, and add the scope `.../auth/youtube.upload`.
+3. **Credentials → Create credentials → OAuth client ID → Web application.** Under **Authorized redirect URIs** add
+   `http://localhost:8765/callback`. Copy the client ID and secret into `.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
+4. On your laptop run `pnpm connect:youtube`, open the link it prints, sign in with the account that owns the channel and allow access.
+   It prints `YOUTUBE_REFRESH_TOKEN=...`: add it to `.env`.
+5. Copy the three values to the server's `.env`, then `docker compose up -d --force-recreate web worker`.
+6. Dashboard → **Settings → Auto-posting**: switch it on and tick **YouTube Shorts**. Save.
+
+> Google keeps uploads from a brand-new API project **private** until the project passes a short compliance audit
+> (search "YouTube API Services audit" and fill the form). Until then, videos uploaded by the app appear on your
+> channel as private and you can switch them to public by hand. Uploads are marked as AI-altered content because the voice is a clone.
+
+Instagram Reels and TikTok are added in the next update; they appear in Settings as "Not connected" until then.
+
+**Hashtags.** Each video gets up to six: `#GoldenGist`, up to two topics that are trending in Nigeria right now (Google Trends)
+and also about the story, the writer's story-specific tags, and one or two broad tags for the category. Nobody can promise a
+video will trend; this picks tags people are actually searching today and keeps them relevant, which is what the platforms reward.
+
+## 14. Day to day
 
 | Task                       | How                                                                                                                                 |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -303,7 +334,7 @@ Deploys restart the containers, so a render in progress is interrupted and can b
 | Back up the database       | Supabase **Connect** → copy the **Session pooler** URI, then `docker run --rm postgres:17 pg_dump "<uri>" > backup-$(date +%F).sql` |
 | Free up disk after updates | `docker image prune -f`                                                                                                             |
 
-## 14. When something goes wrong
+## 15. When something goes wrong
 
 | Symptom                                                       | Likely cause                                                                                | Fix                                                                                                                                                  |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

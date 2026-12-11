@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     "@content-engine/services",
     "@content-engine/telegram",
     "@content-engine/media",
+    "@content-engine/publishers",
   ],
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),

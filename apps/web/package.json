@@ -14,6 +14,7 @@
     "@content-engine/core": "workspace:*",
     "@content-engine/db": "workspace:*",
     "@content-engine/media": "workspace:*",
+    "@content-engine/publishers": "workspace:*",
     "@content-engine/services": "workspace:*",
     "@content-engine/telegram": "workspace:*",
     "@fontsource-variable/mulish": "^5.3.1",

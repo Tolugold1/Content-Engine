@@ -20,6 +20,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "eval": "pnpm --filter @content-engine/evals eval",
     "telegram:webhook": "pnpm --filter @content-engine/telegram webhook",
+    "connect:youtube": "pnpm --filter @content-engine/publishers connect:youtube",
     "telegram:poll": "pnpm --filter @content-engine/telegram poll"
   },
   "devDependencies": {

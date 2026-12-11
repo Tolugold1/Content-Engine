@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  AUTO_POST_PLATFORMS,
+  type AutoPostPlatform,
+  SCHEDULE,
   CLAUDE_MODELS,
   COST_PROFILES,
   CostSettingsSchema,
@@ -42,6 +45,16 @@ const STAGES: Array<{ key: keyof CostSettings["models"]; label: string; hint: st
   { key: "vision", label: "Screenshot reading", hint: "Reads views from a screenshot when you paste one." },
 ];
 
+const AUTO_POST_COPY: Record<AutoPostPlatform, { label: string; hint: string; setup: string }> = {
+  youtube: {
+    label: "YouTube Shorts",
+    hint: "Uploads to your channel, marked as AI-voice content.",
+    setup: "Add the YouTube keys from RUNBOOK “Auto-posting”.",
+  },
+  instagram: { label: "Instagram Reels", hint: "Publishes a Reel to your business account.", setup: "Coming in the next update." },
+  tiktok: { label: "TikTok", hint: "Publishes to your TikTok account.", setup: "Coming in the next update." },
+};
+
 const CHECKPOINTS = [6, 24, 72, 168];
 const EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12];
 const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
@@ -72,12 +85,15 @@ export function SettingsForm({
   timeZone,
   keys,
   xConfigured,
+  connected,
 }: {
   initial: SettingsView;
   savedLabel: string | null;
   timeZone: string;
   keys: Record<SourceKey, boolean>;
   xConfigured: boolean;
+  /** Which platforms have working keys, so they can actually be posted to. */
+  connected: Record<AutoPostPlatform, boolean>;
 }) {
   const [costs, setCosts] = useState<CostSettings>(initial.costs);
   const [pending, startTransition] = useTransition();
@@ -121,7 +137,9 @@ export function SettingsForm({
                 type="button"
                 aria-pressed={active}
                 onClick={() =>
-                  update((draft) => Object.assign(draft, structuredClone(COST_PROFILES[preset.name]), { paused: draft.paused }))
+                  update((draft) =>
+                    Object.assign(draft, structuredClone(COST_PROFILES[preset.name]), { paused: draft.paused, autoPost: draft.autoPost }),
+                  )
                 }
                 className={`glass flex flex-col justify-start rounded-[20px] p-4 text-left transition-colors ${active ? "border-gold/60 bg-gold/10" : "hover:border-gold/30"}`}
               >
@@ -203,6 +221,50 @@ export function SettingsForm({
               onChange={(value) => update((draft) => void (draft.minScore = value))}
             />
           </Row>
+        </Section>
+
+        <Section
+          title="Auto-posting"
+          hint={`After you approve a video it is posted for you at the next of ${SCHEDULE.postingSlots.join(", ")} (${SCHEDULE.timezone}). Nothing is posted until you approve it. Switching this off before that time cancels the post.`}
+        >
+          <Row
+            label="Post approved videos automatically"
+            hint="Off: you get a posting kit on Telegram and post by hand."
+            htmlFor="autopost"
+          >
+            <Toggle
+              id="autopost"
+              label="Post approved videos automatically"
+              checked={costs.autoPost.enabled}
+              onChange={(value) => update((draft) => void (draft.autoPost.enabled = value))}
+            />
+          </Row>
+          {AUTO_POST_PLATFORMS.map((platform) => {
+            const copy = AUTO_POST_COPY[platform];
+            const on = costs.autoPost.platforms.includes(platform);
+            return (
+              <Row
+                key={platform}
+                label={copy.label}
+                hint={connected[platform] ? copy.hint : `Not connected yet. ${copy.setup}`}
+                htmlFor={`autopost-${platform}`}
+              >
+                <Toggle
+                  id={`autopost-${platform}`}
+                  label={`Post to ${copy.label}`}
+                  checked={on && connected[platform]}
+                  disabled={!connected[platform]}
+                  onChange={(value) =>
+                    update((draft) => {
+                      draft.autoPost.platforms = value
+                        ? [...new Set([...draft.autoPost.platforms, platform])]
+                        : draft.autoPost.platforms.filter((item) => item !== platform);
+                    })
+                  }
+                />
+              </Row>
+            );
+          })}
         </Section>
 
         <Section title="Sources" hint="Where the scout looks for trends. Turning off a paid source saves money; free ones cost nothing.">

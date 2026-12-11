@@ -15,6 +15,7 @@
     "@content-engine/core": "workspace:*",
     "@content-engine/db": "workspace:*",
     "@content-engine/media": "workspace:*",
+    "@content-engine/publishers": "workspace:*",
     "@content-engine/services": "workspace:*",
     "@content-engine/sources": "workspace:*",
     "@content-engine/telegram": "workspace:*",

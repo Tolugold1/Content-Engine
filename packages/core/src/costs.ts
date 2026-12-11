@@ -9,6 +9,10 @@ import { MODEL_PRICES, UNIT_PRICES } from "./pricing";
 export const CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 const Model = z.enum(CLAUDE_MODELS);
 
+/** Platforms the app can publish to by itself. */
+export const AUTO_POST_PLATFORMS = ["youtube", "instagram", "tiktok"] as const;
+export type AutoPostPlatform = (typeof AUTO_POST_PLATFORMS)[number];
+
 export const SOURCE_KEYS = ["xTrends", "googleTrends", "youtube", "newsFeeds", "fixtures"] as const;
 export type SourceKey = (typeof SOURCE_KEYS)[number];
 
@@ -40,6 +44,13 @@ export const CostSettingsSchema = z
     researchSearches: z.number().int().min(1).max(5),
     /** Hours after posting when performance is checked. */
     metricsCheckpointHours: z.array(z.number().min(0.05).max(336)).min(1).max(4),
+    /** Posts approved videos by itself at the next posting slot. Off by default; turning it on is deliberate. */
+    autoPost: z
+      .object({
+        enabled: z.boolean(),
+        platforms: z.array(z.enum(AUTO_POST_PLATFORMS)).max(AUTO_POST_PLATFORMS.length),
+      })
+      .default({ enabled: false, platforms: [] }),
   })
   .refine((value) => value.scan.firstHour <= value.scan.lastHour, {
     message: "The first scan hour must be before the last one.",
@@ -74,6 +85,7 @@ export const COST_PROFILES: Record<CostProfileName, CostSettings> = {
     },
     researchSearches: 3,
     metricsCheckpointHours: [24, 72],
+    autoPost: { enabled: false, platforms: [] },
   },
   /** ~$23-27/month: 1 video a day, scans every 3 hours, Sonnet for writing and checking. */
   lean: {
@@ -92,6 +104,7 @@ export const COST_PROFILES: Record<CostProfileName, CostSettings> = {
     },
     researchSearches: 2,
     metricsCheckpointHours: [24],
+    autoPost: { enabled: false, platforms: [] },
   },
 };
 
@@ -107,7 +120,7 @@ export function defaultCosts(): CostSettings {
 
 /** "standard" or "lean" when the settings match a preset (paused or not), otherwise "custom". */
 export function matchProfile(costs: CostSettings): CostProfileName | "custom" {
-  const json = JSON.stringify({ ...costs, paused: false });
+  const json = JSON.stringify({ ...costs, paused: false, autoPost: { enabled: false, platforms: [] } });
   return (Object.keys(COST_PROFILES) as CostProfileName[]).find((name) => JSON.stringify(COST_PROFILES[name]) === json) ?? "custom";
 }
 

@@ -6,6 +6,7 @@ import { fetchJson } from "./http";
 export { ALL_SOURCES, fixturesToItems, type SourceAdapter } from "./adapters";
 export { parseFeed, parseGoogleTrends } from "./feeds";
 export { SourceError } from "./http";
+export { fetchTrendingTopics } from "./trending";
 export { distinctOutlets, parseGoogleNews, relevantHits, searchNews, type NewsHit } from "./verify";
 
 export interface CollectResult {

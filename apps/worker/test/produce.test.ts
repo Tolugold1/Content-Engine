@@ -34,6 +34,7 @@ const news = vi.hoisted(() => ({ searchNews: vi.fn(async () => [] as Array<{ out
 vi.mock("@content-engine/sources", () => ({
   searchReactions: vi.fn(async () => ({ reactions: [], usage: null })),
   searchNews: news.searchNews,
+  fetchTrendingTopics: vi.fn(async () => [] as string[]),
   distinctOutlets: (hits: Array<{ outlet: string }>) => [...new Set(hits.map((hit) => hit.outlet))],
 }));
 vi.mock("@content-engine/media", () => ({
