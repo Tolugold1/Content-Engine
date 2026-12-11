@@ -85,7 +85,7 @@ export function buildVideoProps(
     templateName: template.name,
     accent: template.accent,
     series: BRAND.series,
-    handle: `@${BRAND.name}`,
+    handle: BRAND.handle,
     hashtag: BRAND.hashtag,
     hook: draft.hook,
     question: draft.engagementQuestion,

@@ -55,7 +55,7 @@ export function renderPosterSvg(draft: Pick<Draft, "hook" | "tone" | "engagement
   <rect width="1080" height="1920" fill="url(#glow)"/>
   <rect x="36" y="36" width="1008" height="1848" rx="56" fill="none" stroke="url(#gold)" stroke-width="4" opacity="0.7"/>
   <text x="540" y="210" text-anchor="middle" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="64" letter-spacing="10" fill="url(#gold)">${escapeXml(BRAND.series.toUpperCase())}</text>
-  <text x="540" y="270" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#F7F3E8" opacity="0.8">by ${escapeXml(BRAND.name)}</text>
+  <text x="540" y="270" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#F7F3E8" opacity="0.8">${escapeXml(BRAND.handle)}</text>
   <rect x="${540 - template.name.length * 13 - 40}" y="380" width="${template.name.length * 26 + 80}" height="76" rx="38" fill="${template.accent}" fill-opacity="0.16" stroke="${template.accent}" stroke-opacity="0.7" stroke-width="2"/>
   <text x="540" y="430" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="34" fill="${template.accent}">${escapeXml(template.name)}</text>
   ${lines

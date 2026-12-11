@@ -51,7 +51,7 @@ export const SAMPLE_PROPS: VideoProps = {
   templateName: "Gist in 30 Seconds",
   accent: "#FF6FB5",
   series: "Golden Gist",
-  handle: "@Tolugold",
+  handle: "@goldengist",
   hashtag: "#GoldenGist",
   hook: "Kezi B got married and NOBODY was invited?",
   question: "Secret wedding: romantic or rude to the aunties?",
