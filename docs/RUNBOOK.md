@@ -261,6 +261,33 @@ docker compose exec worker pnpm telegram:webhook     # "Webhook set to https://s
 The Inngest UI on the server is reachable only through an SSH tunnel: `ssh -L 8288:localhost:8288 root@<server-ip>`,
 then open http://localhost:8288.
 
+### Auto-deploy (optional)
+
+After CI passes on `main`, GitHub can update the server by itself (`.github/workflows/deploy.yml`). It uses a
+separate SSH key that can run **only** `deploy/deploy.sh`, nothing else.
+
+1. **On the server**, create the key and lock it to the deploy script:
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/gh_deploy -N "" -C github-deploy
+   echo "command=\"/opt/content-engine/deploy/deploy.sh\",restrict $(cat ~/.ssh/gh_deploy.pub)" >> ~/.ssh/authorized_keys
+   cat ~/.ssh/gh_deploy                      # the PRIVATE key: copy all of it, including the BEGIN/END lines
+   ssh-keyscan -t ed25519 <server-ip>        # the server's host key line
+   ```
+
+2. **In GitHub** → repo **Settings → Secrets and variables → Actions → New repository secret**, add:
+
+   | Secret               | Value                                       |
+   | -------------------- | ------------------------------------------- |
+   | `DEPLOY_HOST`        | the server's IPv4 address                   |
+   | `DEPLOY_SSH_KEY`     | the private key from `cat ~/.ssh/gh_deploy` |
+   | `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line                      |
+
+3. Delete the private key file from the server once it is saved in GitHub: `shred -u ~/.ssh/gh_deploy`.
+4. Test it: **Actions → Deploy → Run workflow**. Later merges to `main` deploy on their own.
+
+Deploys restart the containers, so a render in progress is interrupted and can be retried from the dashboard.
+
 ## 13. Day to day
 
 | Task                       | How                                                                                                                                 |
@@ -269,7 +296,7 @@ then open http://localhost:8288.
 | Spend less, or pause       | Dashboard → Settings (applies from the next scan, no restart)                                                                       |
 | See what it costs          | Dashboard → Insights                                                                                                                |
 | Logs                       | `docker compose logs -f worker` (or `web`, `inngest`, `caddy`)                                                                      |
-| Update to the latest code  | `cd /opt/content-engine && git pull && docker compose up -d --build`                                                                |
+| Update to the latest code  | Automatic if you set up auto-deploy; otherwise `cd /opt/content-engine && git pull && docker compose up -d --build`                 |
 | Apply a new migration      | Run the new file from `supabase/migrations/` in the SQL Editor                                                                      |
 | Change a key in `.env`     | Edit `.env`, then `docker compose up -d --force-recreate web worker`                                                                |
 | Restart one service        | `docker compose restart worker`                                                                                                     |
