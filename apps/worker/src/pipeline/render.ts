@@ -141,8 +141,9 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
         },
       });
       clearInterval(watcher);
-      await getStorage().put(mediaKeys.video(draft.id), await readFile(videoPath), "video/mp4");
-      return { video: mediaKeys.video(draft.id), durationSec: props.durationSec };
+      const key = mediaKeys.video(draft.id);
+      await getStorage().put(key, await readFile(videoPath), "video/mp4");
+      return { video: key, durationSec: props.durationSec };
     } finally {
       clearInterval(watcher);
       await close();
@@ -155,10 +156,11 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
     const { props, close } = await buildProps();
     const dir = await mkdtemp(path.join(tmpdir(), "golden-gist-"));
     try {
-      const stillPath = path.join(dir, "still.png");
+      const stillPath = path.join(dir, "still.jpg");
       await renderStillFile(props, stillPath, renderOptions());
-      await getStorage().put(mediaKeys.still(draft.id), await readFile(stillPath), "image/png");
-      return { still: mediaKeys.still(draft.id) };
+      const key = mediaKeys.still(draft.id);
+      await getStorage().put(key, await readFile(stillPath), "image/jpeg");
+      return { still: key };
     } finally {
       await close();
       await rm(dir, { recursive: true, force: true });
@@ -181,4 +183,20 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
       if (current?.status !== "pending_review") throw error;
     }
   });
+
+  // A re-render writes new file names; remove the previous render's files so storage doesn't grow.
+  const stale = [draft.media.video, draft.media.still].filter(
+    (key): key is string => typeof key === "string" && !key.startsWith("sample:") && key !== media.video && key !== media.still,
+  );
+  if (stale.length > 0) {
+    await step.run("remove-old-render", async () => {
+      await Promise.all(
+        stale.map((key) =>
+          getStorage()
+            .delete(key)
+            .catch(() => undefined),
+        ),
+      );
+    });
+  }
 }

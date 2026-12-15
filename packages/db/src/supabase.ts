@@ -6,6 +6,7 @@ import {
   ReviewRuleError,
   type ChatSession,
   type Draft,
+  type DraftStatus,
   type Evidence,
   type AutoPostPlatform,
   type Job,
@@ -25,6 +26,7 @@ import { retryingFetch } from "./retry-fetch";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   DRAFT_SELECT,
+  DRAFT_SUMMARY_SELECT,
   fromUsage,
   sanitiseSearch,
   toChatSession,
@@ -39,7 +41,7 @@ import {
   type EvidenceRow,
   type TrendRow,
 } from "./mappers";
-import { DraftNotFoundError, type DraftFilter, type NewEvidence, type NewTrend, type Repository } from "./repository";
+import { DraftNotFoundError, type DraftFilter, type DraftMediaRef, type NewEvidence, type NewTrend, type Repository } from "./repository";
 
 interface PostgrestError {
   message: string;
@@ -70,7 +72,7 @@ export class SupabaseRepository implements Repository {
   async listDrafts(filter: DraftFilter = {}): Promise<Draft[]> {
     let query = this.db
       .from("drafts")
-      .select(DRAFT_SELECT)
+      .select(filter.summary ? DRAFT_SUMMARY_SELECT : DRAFT_SELECT)
       .order("created_at", { ascending: false })
       .limit(filter.limit ?? 200);
     if (filter.status) query = query.eq("status", filter.status);
@@ -90,8 +92,31 @@ export class SupabaseRepository implements Repository {
     unwrap(await this.db.from("drafts").update({ scenes }).eq("id", id), "setScenes");
   }
 
-  async deleteFailedDraft(id: string): Promise<boolean> {
-    const rows = unwrap(await this.db.from("drafts").delete().eq("id", id).eq("status", "failed").select("id"), "deleteFailedDraft");
+  async getDraftMedia(idOrSlug: string): Promise<DraftMediaRef | null> {
+    const column = /^[0-9a-f-]{36}$/i.test(idOrSlug) ? "id" : "slug";
+    const row = unwrap(
+      await this.db.from("drafts").select("id, slug, video_key, still_key, audio_key").eq(column, idOrSlug).maybeSingle(),
+      "getDraftMedia",
+    ) as { id: string; slug: string; video_key: string | null; still_key: string | null; audio_key: string | null } | null;
+    return row ? { id: row.id, slug: row.slug, media: { video: row.video_key, still: row.still_key, audio: row.audio_key } } : null;
+  }
+
+  async countDrafts(status: DraftStatus): Promise<number> {
+    const result = await this.db.from("drafts").select("id", { count: "exact", head: true }).eq("status", status);
+    if (result.error) throw new Error(`countDrafts: ${result.error.message}`);
+    return result.count ?? 0;
+  }
+
+  async deleteDraft(id: string, statuses: readonly DraftStatus[]): Promise<boolean> {
+    const rows = unwrap(
+      await this.db
+        .from("drafts")
+        .delete()
+        .eq("id", id)
+        .in("status", [...statuses])
+        .select("id"),
+      "deleteDraft",
+    );
     return (rows ?? []).length > 0;
   }
 

@@ -90,7 +90,7 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 | POST   | `/api/drafts/:id/uploads?scene=N`     | Multipart `file` (JPEG/PNG/WebP/MP4, 50 MB) attached to a scene; 415 wrong type, 413 too large, 422 once reviewed |
 | DELETE | `/api/drafts/:id/uploads?scene=N`     | Removes your upload from a scene                                                                                  |
 | POST   | `/api/drafts/:id/rerender`            | Renders again (new voice, same script) so uploads show; 202, 422 unless waiting for review or failed              |
-| DELETE | `/api/drafts/:id`                     | Discards a failed draft and everything attached to it (404 unknown, 422 when it is not failed)                    |
+| DELETE | `/api/drafts/:id`                     | Deletes a draft, everything attached to it and its files (404 unknown, 422 while it is still rendering)           |
 | POST   | `/api/jobs/:id/stop`                  | Stops a running job; the worker quits at its next step (or mid-render) and a rendering draft becomes failed       |
 | DELETE | `/api/jobs/:id`                       | Removes a finished or failed job from the Activity list (422 while it is still running)                           |
 | PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                        |

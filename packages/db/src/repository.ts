@@ -27,6 +27,18 @@ export interface DraftFilter {
   tone?: Tone;
   q?: string;
   limit?: number;
+  /**
+   * Leave out the trend's evidence and the pipeline timeline (the bulk of a draft) for list pages.
+   * Those fields come back as empty arrays.
+   */
+  summary?: boolean;
+}
+
+/** Where a draft's files are, without loading the whole draft. */
+export interface DraftMediaRef {
+  id: string;
+  slug: string;
+  media: Draft["media"];
 }
 
 export type NewTrend = Omit<Trend, "id" | "detectedAt">;
@@ -54,8 +66,15 @@ export interface Repository {
   getDraft(idOrSlug: string): Promise<Draft | null>;
   /** Replaces a draft's scenes (used to attach or remove an uploaded photo or clip). */
   setScenes(id: string, scenes: Scene[]): Promise<void>;
-  /** Deletes a failed draft and everything attached to it; false when it is missing or not failed. */
-  deleteFailedDraft(id: string): Promise<boolean>;
+  /** Just the file keys, for serving media quickly. */
+  getDraftMedia(idOrSlug: string): Promise<DraftMediaRef | null>;
+  /** How many drafts have this status. */
+  countDrafts(status: DraftStatus): Promise<number>;
+  /**
+   * Deletes a draft and everything attached to it, but only while its status is one of `statuses`
+   * (checked in the same write). False when it is missing or in another status.
+   */
+  deleteDraft(id: string, statuses: readonly DraftStatus[]): Promise<boolean>;
   recentTrendTitles(sinceIso: string): Promise<string[]>;
   countDraftsSince(sinceIso: string): Promise<number>;
   listUsage(sinceIso: string): Promise<UsageRecord[]>;

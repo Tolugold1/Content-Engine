@@ -11,10 +11,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
 }
 
-/** DELETE /api/drafts/:id — discards a failed draft. 204; 404 unknown; 422 when the draft is not failed. */
+/** DELETE /api/drafts/:id — deletes a draft and its files. 204; 404 unknown; 422 while it is still rendering. */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    await reviews().discardDraft((await params).id);
+    await reviews().deleteDraft((await params).id);
     return new NextResponse(null, { status: 204 });
   });
 }

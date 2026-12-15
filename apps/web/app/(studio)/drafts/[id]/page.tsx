@@ -83,6 +83,11 @@ export default async function DraftPage({ params }: { params: Params }) {
               <p className="col-span-2 text-center text-sm text-muted">Downloads appear when the render finishes.</p>
             )}
           </div>
+          {draft.status !== "rendering" && (
+            <div className="mt-3 flex justify-center">
+              <DiscardButton draftId={draft.id} />
+            </div>
+          )}
           <dl className="glass mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[20px] p-4 text-sm">
             <Fact label="Template" value={TEMPLATE_BY_TONE[draft.tone].name} />
             <Fact label="Length" value={formatDuration(draft.durationSec)} />
@@ -321,9 +326,6 @@ function DecisionPanel({ draft, blockedCount, telegramAt }: { draft: Draft; bloc
       <Banner icon={<XCircle className="h-5 w-5 text-bad" aria-hidden />} title="This one failed">
         {failure?.note ?? "The pipeline stopped before rendering."}
         {blocker ? <span className="mt-2 block text-xs text-muted">{blocker}</span> : <RetryButton draftId={draft.id} />}
-        <div className="mt-3">
-          <DiscardButton draftId={draft.id} />
-        </div>
       </Banner>
     );
   }

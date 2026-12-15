@@ -69,10 +69,10 @@ export async function saveSettingsAction(costs: unknown): Promise<ActionResult> 
   });
 }
 
-export async function discardDraftAction(id: string): Promise<ActionResult> {
+export async function deleteDraftAction(id: string): Promise<ActionResult> {
   return run(async () => {
-    await reviews().discardDraft(DraftId.parse(id));
-    return "Discarded.";
+    await reviews().deleteDraft(DraftId.parse(id));
+    return "Deleted.";
   });
 }
 

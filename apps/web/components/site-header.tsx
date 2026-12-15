@@ -3,12 +3,12 @@ import Link from "next/link";
 import { isConfigured } from "@content-engine/config";
 import { signOutAction } from "@/lib/auth/actions";
 import type { Viewer } from "@/lib/auth/session";
-import { isSampleMode, listDrafts } from "@/lib/data";
+import { countPending, isSampleMode } from "@/lib/data";
 import { ActivityPill } from "./activity-pill";
 import { NavLinks } from "./nav-links";
 
 export async function SiteHeader({ viewer }: { viewer: Viewer }) {
-  const pending = await listDrafts({ status: "pending_review" });
+  const pendingCount = await countPending();
   const telegramConnected = isConfigured("telegram");
 
   return (
@@ -21,7 +21,7 @@ export async function SiteHeader({ viewer }: { viewer: Viewer }) {
             <span className="block text-[11px] uppercase tracking-[0.18em] text-muted">Studio · Tolugold</span>
           </span>
         </Link>
-        <NavLinks pendingCount={pending.length} />
+        <NavLinks pendingCount={pendingCount} />
         <div className="ml-auto flex items-center gap-2">
           <ActivityPill />
           {isSampleMode() && (

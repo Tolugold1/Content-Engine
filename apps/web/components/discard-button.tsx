@@ -3,20 +3,20 @@
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { discardDraftAction, discardFailedDraftsAction, type ActionResult } from "@/lib/actions";
+import { deleteDraftAction, discardFailedDraftsAction, type ActionResult } from "@/lib/actions";
 
-/** Deletes one failed draft (pass `draftId`, then returns to the library) or all of them (omit it). Asks first. */
+/** Deletes one draft (pass `draftId`, then returns to the library) or every failed one (omit it). Asks first. */
 export function DiscardButton({ draftId, count }: { draftId?: string; count?: number }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
 
-  const label = draftId ? "Discard" : `Discard all failed (${count ?? 0})`;
+  const label = draftId ? "Delete video" : `Delete all failed (${count ?? 0})`;
 
   function confirm() {
     startTransition(async () => {
-      const outcome = draftId ? await discardDraftAction(draftId) : await discardFailedDraftsAction();
+      const outcome = draftId ? await deleteDraftAction(draftId) : await discardFailedDraftsAction();
       setResult(outcome);
       setConfirming(false);
       if (outcome.ok) router.push("/library");

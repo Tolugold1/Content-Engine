@@ -4,6 +4,7 @@ import Link from "next/link";
 import { compactNumber, formatDuration, timeAgo } from "@/lib/format";
 import { mediaUrl } from "@/lib/media";
 import { PlatformPill, StatusBadge, ToneChip } from "./badges";
+import { DeleteDraftButton } from "./delete-draft-button";
 import { TiltCard } from "./tilt-card";
 
 export function DraftPoster({ draft, className = "", aspect = "aspect-[9/16]" }: { draft: Draft; className?: string; aspect?: string }) {
@@ -79,16 +80,20 @@ export function DraftCard({ draft, index = 0 }: { draft: Draft; index?: number }
               </span>
             )}
           </div>
-          {download && (
-            <a
-              href={download}
-              className="btn btn-ghost btn-sm !min-h-8 !px-2"
-              aria-label={`Download video for ${draft.title}`}
-              title="Download MP4"
-            >
-              <Download className="h-4 w-4" aria-hidden />
-            </a>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {download && (
+              <a
+                href={download}
+                className="btn btn-ghost btn-sm !min-h-8 !px-2"
+                aria-label={`Download video for ${draft.title}`}
+                title="Download MP4"
+              >
+                <Download className="h-4 w-4" aria-hidden />
+              </a>
+            )}
+            {/* A video mid-render can't be deleted; stop it in Activity first. */}
+            {draft.status !== "rendering" && <DeleteDraftButton draftId={draft.id} title={draft.title} posted={draft.posts.length > 0} />}
+          </div>
         </div>
       </TiltCard>
     </div>
