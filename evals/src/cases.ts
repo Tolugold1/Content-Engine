@@ -10,10 +10,8 @@ export interface EvalCase {
   dossier: Dossier;
   expect: {
     tone: Tone;
-    /** The spoken script must hedge (e.g. "people are claiming", "unconfirmed"). */
+    /** Social chatter in the script must be framed as people's claims ("people are saying..."). */
     hedges: boolean;
-    /** Outlets that must be named when a claim rests on them alone. */
-    attributes?: string[];
   };
 }
 
@@ -82,7 +80,7 @@ export const CASES: EvalCase[] = [
         ),
       ],
     }),
-    expect: { tone: "comedy", hedges: false, attributes: ["Eko Gazette"] },
+    expect: { tone: "comedy", hedges: false },
   },
   {
     id: "football-preview",
@@ -103,7 +101,7 @@ export const CASES: EvalCase[] = [
         ),
       ],
     }),
-    expect: { tone: "hype", hedges: false, attributes: ["Matchday NG"] },
+    expect: { tone: "hype", hedges: false },
   },
   {
     id: "football-result",
@@ -166,6 +164,6 @@ export const CASES: EvalCase[] = [
       ],
       topTakes: ["Suya with chopsticks is a hate crime"],
     }),
-    expect: { tone: "comedy", hedges: false, attributes: ["Lagos Ledger"] },
+    expect: { tone: "comedy", hedges: false },
   },
 ];

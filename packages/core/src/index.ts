@@ -10,3 +10,4 @@ export * from "./insights";
 export * from "./costs";
 export * from "./jobs";
 export * from "./hashtags";
+export * from "./connections";

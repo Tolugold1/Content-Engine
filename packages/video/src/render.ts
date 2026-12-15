@@ -48,5 +48,14 @@ export async function renderStillFile(props: VideoProps, outputLocation: string,
   const inputProps = props as unknown as Record<string, unknown>;
   const browserExecutable = options.browserExecutable ?? null;
   const composition = await selectComposition({ serveUrl: url, id: "GoldenGistStill", inputProps, browserExecutable });
-  await renderStill({ composition, serveUrl: url, output: outputLocation, inputProps, browserExecutable, imageFormat: "png" });
+  // JPEG: a fraction of the size of PNG, so cards and the player poster load fast.
+  await renderStill({
+    composition,
+    serveUrl: url,
+    output: outputLocation,
+    inputProps,
+    browserExecutable,
+    imageFormat: "jpeg",
+    jpegQuality: 85,
+  });
 }

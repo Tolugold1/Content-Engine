@@ -18,6 +18,8 @@ function deps(draft: Draft | null, overrides: Partial<AutoPostDeps> = {}): AutoP
     timeline,
     getDraft: async () => draft,
     readVideo: async () => new Uint8Array([1]),
+    videoUrl: async () => "https://files.example/x.mp4",
+    getAuth: async () => ({ accessToken: "token", accountId: null, accountName: null }),
     recordPost: async (_id, platform, url) => void recorded.push(`${platform} ${url}`),
     addTimelineEvent: async (_id, stage, note) => void timeline.push(`${stage}: ${note}`),
     sleep: async () => {},
@@ -28,7 +30,6 @@ function deps(draft: Draft | null, overrides: Partial<AutoPostDeps> = {}): AutoP
 const publisher = (publish: Publisher["publish"]): Publisher => ({
   platform: "youtube",
   label: "YouTube Shorts",
-  isConfigured: () => true,
   publish,
 });
 

@@ -80,7 +80,7 @@ openssl rand -hex 32   # INNGEST_SIGNING_KEY (production, a different value)
 2. **Create the tables.** Open **SQL Editor → New query**, paste the whole of
    `supabase/migrations/20261121000000_init.sql`, press **Run**. Then do the same with
    `supabase/migrations/20261208000000_app_settings.sql`, then `20261209000000_grant_service_role.sql` and
-   `20261210000000_jobs.sql` (live progress). Each must say "Success. No rows returned".
+   `20261210000000_jobs.sql` (live progress), `20261215000000_platform_connections.sql` (connected accounts) and `20261216000000_join_indexes.sql` (speed). Each must say "Success. No rows returned".
 3. **Copy the keys** from **Project Settings → API Keys**:
    - Project URL → `SUPABASE_URL` (looks like `https://abcd1234.supabase.co`)
    - Publishable key (`sb_publishable_…`, or the legacy **anon** key) → `SUPABASE_ANON_KEY`
@@ -166,9 +166,13 @@ Which model runs each step is chosen on the dashboard's Settings page later, not
 | `X_BEARER_TOKEN`              | step 9 or empty          | same                               | Optional, paid                                         |
 | `YOUTUBE_API_KEY`             | step 9 or empty          | same                               | Optional, free                                         |
 | `FOOTBALL_DATA_API_KEY`       | step 9 or empty          | same                               | Optional, free                                         |
-| `YOUTUBE_CLIENT_ID`           | Auto-posting, or empty   | same                               | Optional, enables posting to YouTube Shorts            |
-| `YOUTUBE_CLIENT_SECRET`       | Auto-posting, or empty   | same                               | Optional                                               |
-| `YOUTUBE_REFRESH_TOKEN`       | `pnpm connect:youtube`   | same                               | Optional                                               |
+| `YOUTUBE_CLIENT_ID`           | empty (use Settings)     | same                               | Optional; can be pasted in Settings instead            |
+| `YOUTUBE_CLIENT_SECRET`       | empty (use Settings)     | same                               | Optional                                               |
+| `YOUTUBE_REFRESH_TOKEN`       | empty                    | same                               | Older setup only; the Connect button replaces it       |
+| `INSTAGRAM_APP_ID`            | empty (use Settings)     | same                               | Optional; can be pasted in Settings instead            |
+| `INSTAGRAM_APP_SECRET`        | empty (use Settings)     | same                               | Optional                                               |
+| `TIKTOK_CLIENT_KEY`           | empty (use Settings)     | same                               | Optional; can be pasted in Settings instead            |
+| `TIKTOK_CLIENT_SECRET`        | empty (use Settings)     | same                               | Optional                                               |
 | `REMOTION_BROWSER_EXECUTABLE` | empty                    | empty                              | Remotion brings its own browser                        |
 | `MIN_VERIFIED_OUTLETS`        | 2                        | 2                                  | Publishers that must report a story before a video     |
 | `PIXABAY_API_KEY`             | empty                    | optional                           | Free stock photos and clips if Pexels has no key       |
@@ -298,22 +302,41 @@ With auto-posting on, an approved video is published by the app at the next post
 Switching it off in Settings before the slot cancels the post; if a post fails you get a Telegram message and
 can post by hand from the posting kit.
 
-**YouTube Shorts**
+**Connect your accounts from the dashboard (one time per platform)**
 
-1. Google Cloud console → your project → **APIs & Services → Library → YouTube Data API v3** (already enabled if you set up `YOUTUBE_API_KEY`).
-2. **OAuth consent screen:** User type **External**, add your own Google account under **Test users**, and add the scope `.../auth/youtube.upload`.
-3. **Credentials → Create credentials → OAuth client ID → Web application.** Under **Authorized redirect URIs** add
-   `http://localhost:8765/callback`. Copy the client ID and secret into `.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
-4. On your laptop run `pnpm connect:youtube`, open the link it prints, sign in with the account that owns the channel and allow access.
-   It prints `YOUTUBE_REFRESH_TOKEN=...`: add it to `.env`.
-5. Copy the three values to the server's `.env`, then `docker compose up -d --force-recreate web worker`.
-6. Dashboard → **Settings → Auto-posting**: switch it on and tick **YouTube Shorts**. Save.
+0. Once only: Supabase → **SQL Editor** → run `supabase/migrations/20261215000000_platform_connections.sql`.
+   Check that `APP_URL` in the server's `.env` is your dashboard address (`https://studio.tolugold.live`): the
+   sign-in pages send you back there.
+1. Dashboard → **Settings → Connected accounts**. Each platform has its own card with the steps, a link to the
+   developer console and the **redirect address** to copy (a copy button is next to it).
+2. Create the free developer app on the platform (steps below and on the card), paste the address as its redirect URL,
+   and copy its two keys into the card. Press **Save keys**.
+3. Press **Connect**, sign in with the account you post from and allow access. You land back on Settings with
+   "Connected …". The app renews the sign-in on its own; if a platform ever revokes it the card says **Needs attention**
+   and you press **Reconnect**.
+4. In **Settings → Auto-posting** switch it on, tick the connected platforms and **Save settings**.
 
-> Google keeps uploads from a brand-new API project **private** until the project passes a short compliance audit
-> (search "YouTube API Services audit" and fill the form). Until then, videos uploaded by the app appear on your
-> channel as private and you can switch them to public by hand. Uploads are marked as AI-altered content because the voice is a clone.
+The keys can also go in `.env` instead (`YOUTUBE_CLIENT_ID/SECRET`, `INSTAGRAM_APP_ID/SECRET`,
+`TIKTOK_CLIENT_KEY/SECRET`); keys saved on the dashboard win. Keys and sign-ins are stored only in your database and
+never sent to the browser. A `YOUTUBE_REFRESH_TOKEN` from the old `pnpm connect:youtube` setup still works.
 
-Instagram Reels and TikTok are added in the next update; they appear in Settings as "Not connected" until then.
+**YouTube Shorts:** Google Cloud console → enable **YouTube Data API v3** → **OAuth consent screen** (External; press
+**Publish app**, otherwise Google signs you out every 7 days) → **Credentials → OAuth client ID → Web application** with
+the redirect address under **Authorized redirect URIs**. Google keeps uploads from a new API project **private** until it
+passes the "YouTube API Services audit" (a short form); the Telegram summary tells you when that happens.
+
+**Instagram Reels:** the Instagram account must be **Professional** (Business or Creator). On developers.facebook.com
+create an app with the use case **Manage messaging & content on Instagram** → **API setup with Instagram login** → add the
+redirect address under **Set up Instagram business login**. Add your account under **App roles → Instagram Testers** and
+accept the invite in the Instagram app. Use the **Instagram app ID and secret** from that page (not the Facebook app ID).
+Instagram downloads the video from a one-hour private link to your R2 bucket, so nothing has to be public.
+
+**TikTok:** on developers.tiktok.com create an app, add **Login Kit** and **Content Posting API** (Direct Post on), scopes
+`user.info.basic` and `video.publish`, and put the redirect address under Login Kit. Add your account as a Sandbox target
+user. Until TikTok approves the app, posts are **private** (only you can see them) and the Telegram summary says so;
+submit the app for review to post publicly.
+
+Every upload is labelled as AI-generated or AI-altered content, because the voice is a clone.
 
 **Hashtags.** Each video gets up to six: `#GoldenGist`, up to two topics that are trending in Nigeria right now (Google Trends)
 and also about the story, the writer's story-specific tags, and one or two broad tags for the category. Nobody can promise a

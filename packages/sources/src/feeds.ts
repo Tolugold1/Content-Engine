@@ -60,7 +60,7 @@ export function parseFeed(xml: string, feedUrl: string, since: Date): RawItem[] 
 }
 
 /** Parses the Google Trends "trending now" RSS feed. */
-export function parseGoogleTrends(xml: string): RawItem[] {
+export function parseGoogleTrends(xml: string, geo = "NG"): RawItem[] {
   const doc = parser.parse(xml) as Node;
   const items = asArray(((doc.rss as Node | undefined)?.channel as Node | undefined)?.item as Node[]);
   return items
@@ -73,7 +73,7 @@ export function parseGoogleTrends(xml: string): RawItem[] {
         .slice(0, 2)
         .join(" | ");
       return {
-        source: "Google Trends NG",
+        source: `Google Trends ${geo}`,
         kind: "trend" as const,
         title: text(item.title)?.trim() ?? "",
         ...(text(news[0]?.["ht:news_item_url"]) ? { url: text(news[0]?.["ht:news_item_url"]) } : {}),

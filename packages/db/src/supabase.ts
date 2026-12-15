@@ -6,8 +6,11 @@ import {
   ReviewRuleError,
   type ChatSession,
   type Draft,
+  type DraftStatus,
   type Evidence,
+  type AutoPostPlatform,
   type Job,
+  type PlatformConnection,
   type JobPatch,
   type NewDraft,
   type NewJob,
@@ -23,6 +26,7 @@ import { retryingFetch } from "./retry-fetch";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   DRAFT_SELECT,
+  DRAFT_SUMMARY_SELECT,
   fromUsage,
   sanitiseSearch,
   toChatSession,
@@ -37,7 +41,7 @@ import {
   type EvidenceRow,
   type TrendRow,
 } from "./mappers";
-import { DraftNotFoundError, type DraftFilter, type NewEvidence, type NewTrend, type Repository } from "./repository";
+import { DraftNotFoundError, type DraftFilter, type DraftMediaRef, type NewEvidence, type NewTrend, type Repository } from "./repository";
 
 interface PostgrestError {
   message: string;
@@ -68,7 +72,7 @@ export class SupabaseRepository implements Repository {
   async listDrafts(filter: DraftFilter = {}): Promise<Draft[]> {
     let query = this.db
       .from("drafts")
-      .select(DRAFT_SELECT)
+      .select(filter.summary ? DRAFT_SUMMARY_SELECT : DRAFT_SELECT)
       .order("created_at", { ascending: false })
       .limit(filter.limit ?? 200);
     if (filter.status) query = query.eq("status", filter.status);
@@ -88,8 +92,31 @@ export class SupabaseRepository implements Repository {
     unwrap(await this.db.from("drafts").update({ scenes }).eq("id", id), "setScenes");
   }
 
-  async deleteFailedDraft(id: string): Promise<boolean> {
-    const rows = unwrap(await this.db.from("drafts").delete().eq("id", id).eq("status", "failed").select("id"), "deleteFailedDraft");
+  async getDraftMedia(idOrSlug: string): Promise<DraftMediaRef | null> {
+    const column = /^[0-9a-f-]{36}$/i.test(idOrSlug) ? "id" : "slug";
+    const row = unwrap(
+      await this.db.from("drafts").select("id, slug, video_key, still_key, audio_key").eq(column, idOrSlug).maybeSingle(),
+      "getDraftMedia",
+    ) as { id: string; slug: string; video_key: string | null; still_key: string | null; audio_key: string | null } | null;
+    return row ? { id: row.id, slug: row.slug, media: { video: row.video_key, still: row.still_key, audio: row.audio_key } } : null;
+  }
+
+  async countDrafts(status: DraftStatus): Promise<number> {
+    const result = await this.db.from("drafts").select("id", { count: "exact", head: true }).eq("status", status);
+    if (result.error) throw new Error(`countDrafts: ${result.error.message}`);
+    return result.count ?? 0;
+  }
+
+  async deleteDraft(id: string, statuses: readonly DraftStatus[]): Promise<boolean> {
+    const rows = unwrap(
+      await this.db
+        .from("drafts")
+        .delete()
+        .eq("id", id)
+        .in("status", [...statuses])
+        .select("id"),
+      "deleteDraft",
+    );
     return (rows ?? []).length > 0;
   }
 
@@ -296,6 +323,39 @@ export class SupabaseRepository implements Repository {
     return toStoredSettings(row);
   }
 
+  async getConnection(platform: AutoPostPlatform): Promise<PlatformConnection | null> {
+    const row = unwrap(await this.db.from("platform_connections").select("*").eq("platform", platform).maybeSingle(), "getConnection");
+    return row ? toConnection(row as Record<string, unknown>) : null;
+  }
+
+  async listConnections(): Promise<PlatformConnection[]> {
+    const rows = unwrap(await this.db.from("platform_connections").select("*"), "listConnections") as Record<string, unknown>[];
+    return rows.map(toConnection);
+  }
+
+  async saveConnection(
+    platform: AutoPostPlatform,
+    patch: Partial<Omit<PlatformConnection, "platform" | "updatedAt">>,
+  ): Promise<PlatformConnection> {
+    const columns: Record<string, unknown> = { platform, updated_at: new Date().toISOString() };
+    const map: Record<string, string> = {
+      clientId: "client_id",
+      clientSecret: "client_secret",
+      accountName: "account_name",
+      accountId: "account_id",
+      accessToken: "access_token",
+      refreshToken: "refresh_token",
+      expiresAt: "expires_at",
+      connectedAt: "connected_at",
+    };
+    for (const [key, value] of Object.entries(patch)) if (key in map && value !== undefined) columns[map[key]!] = value;
+    const row = unwrap(
+      await this.db.from("platform_connections").upsert(columns, { onConflict: "platform" }).select().single(),
+      "saveConnection",
+    ) as Record<string, unknown>;
+    return toConnection(row);
+  }
+
   async startJob(job: NewJob): Promise<Job> {
     const row = unwrap(
       await this.db
@@ -404,4 +464,21 @@ export class SupabaseRepository implements Repository {
     }
     throw new Error(`${name}: ${error.message}`);
   }
+}
+
+function toConnection(row: Record<string, unknown>): PlatformConnection {
+  const text = (key: string) => (typeof row[key] === "string" && row[key] !== "" ? (row[key] as string) : null);
+  const time = (key: string) => (row[key] ? new Date(row[key] as string).toISOString() : null);
+  return {
+    platform: row.platform as AutoPostPlatform,
+    clientId: text("client_id"),
+    clientSecret: text("client_secret"),
+    accountName: text("account_name"),
+    accountId: text("account_id"),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    expiresAt: time("expires_at"),
+    connectedAt: time("connected_at"),
+    updatedAt: time("updated_at") ?? new Date().toISOString(),
+  };
 }

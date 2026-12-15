@@ -1,6 +1,7 @@
 import type { ClaimCheck, Script } from "@content-engine/ai";
 import {
   BRAND,
+  outroFor,
   fitCaption,
   PLATFORMS,
   pickHashtags,
@@ -89,7 +90,7 @@ export function buildVideoProps(
     hashtag: BRAND.hashtag,
     hook: draft.hook,
     question: draft.engagementQuestion,
-    outro: BRAND.outro,
+    outro: outroFor(draft.id),
     scenes: draft.scenes.map((scene, index) => ({
       text: scene.text,
       visual: scene.visual,

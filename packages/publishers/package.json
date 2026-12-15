@@ -10,8 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run --passWithNoTests",
-    "connect:youtube": "tsx scripts/connect-youtube.ts"
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@content-engine/config": "workspace:*",

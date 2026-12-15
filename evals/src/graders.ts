@@ -9,7 +9,9 @@ export interface GradeResult {
   detail: string;
 }
 
-const HEDGES = /\b(claim(s|ing|ed)?|saying|rumou?rs?|unconfirmed|not (been )?confirmed|reportedly|alleged(ly)?|according to)\b/i;
+const HEDGES = /\b(claim(s|ing|ed)?|saying|rumou?rs?|reportedly|alleged(ly)?|reports say)\b/i;
+/** Disclaimers the channel no longer uses: unsupported claims are left out instead. */
+const DISCLAIMERS = /\b(unconfirmed|unverified|not (yet )?(been )?confirmed|yet to be confirmed)\b/i;
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 function words(text: string): number {
@@ -56,15 +58,20 @@ export function gradeScript(script: Script, testCase: EvalCase): GradeResult[] {
     },
   ];
 
+  results.push({ name: "no disclaimers", passed: !DISCLAIMERS.test(spoken), detail: "no 'not confirmed' / 'unverified'" });
+  const outlets = [...new Set(testCase.dossier.evidence.map((item) => item.outlet))];
+  const named = outlets.filter((outlet) => spoken.toLowerCase().includes(outlet.toLowerCase()));
+  results.push({
+    name: "never names outlets",
+    passed: named.length === 0,
+    detail: named.length ? `named ${named.join(", ")}` : "none named",
+  });
+
   if (testCase.expect.hedges) {
-    results.push({ name: "hedges unconfirmed claims", passed: HEDGES.test(spoken), detail: "needs 'claiming', 'unconfirmed', ..." });
-  }
-  for (const outlet of testCase.expect.attributes ?? []) {
-    const short = outlet.split(" ")[0] ?? outlet;
     results.push({
-      name: `attributes ${outlet}`,
-      passed: spoken.toLowerCase().includes(short.toLowerCase()),
-      detail: `single-source claim must name ${outlet}`,
+      name: "frames chatter as people's claims",
+      passed: HEDGES.test(spoken),
+      detail: "needs 'claiming', 'people are saying', ...",
     });
   }
   return results;

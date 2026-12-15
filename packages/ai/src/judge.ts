@@ -3,7 +3,7 @@ import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 import type { Script } from "./writer";
 
-export const JUDGE_PROMPT_VERSION = "judge-v1";
+export const JUDGE_PROMPT_VERSION = "judge-v2";
 
 const JudgeSchema = z.object({
   verdicts: z.array(
@@ -20,7 +20,7 @@ const SYSTEM = `You check short news-video scripts before a human sees them. Be 
 
 For each claim you get its sourcing status and the evidence passages.
 - supported: the evidence directly supports the claim AND the spoken wording matches the status:
-  confirmed (2+ outlets) may be stated plainly; reported (1 outlet) must name or attribute the outlet;
+  confirmed (2+ outlets) may be stated plainly; reported (1 outlet) must be framed as a report ("reports say..."), naming the outlet is NOT required;
   chatter (no outlet) must be clearly framed as people's claims or as unconfirmed.
 - misframed: the content is supported, but the wording overstates it (e.g. chatter or a single report stated as fact).
 - unsupported: the evidence does not support the claim, or contradicts it.

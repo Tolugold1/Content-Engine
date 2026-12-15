@@ -1,17 +1,25 @@
 import { featureStatus } from "@content-engine/config";
-import { connectedPlatforms } from "@content-engine/publishers";
+import { connectionStatuses, redirectUri } from "@content-engine/publishers";
 import { SCHEDULE } from "@content-engine/core";
 import type { Metadata } from "next";
+import { ConnectedAccounts } from "@/components/connected-accounts";
 import { SettingsForm } from "@/components/settings-form";
+import { appUrl, connectionStore } from "@/lib/connections";
 import { getSettings, isSampleMode } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+export default async function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
   const view = await getSettings();
   const features = featureStatus();
-  const connected = connectedPlatforms();
+  const statuses = await connectionStatuses(connectionStore());
+  const connections = statuses.map((status) => ({ ...status, redirectUri: redirectUri(appUrl(), status.platform) }));
+  const isConnected = (platform: string) => statuses.some((status) => status.platform === platform && status.connected);
 
   return (
     <div className="space-y-8 pt-8 sm:pt-12">
@@ -29,6 +37,8 @@ export default async function SettingsPage() {
         )}
       </header>
 
+      <ConnectedAccounts connections={connections} banner={{ connected: first(params.connected), error: first(params.connectError) }} />
+
       <SettingsForm
         initial={view}
         savedLabel={view.updatedAt ? formatDateTime(view.updatedAt) : null}
@@ -36,9 +46,9 @@ export default async function SettingsPage() {
         keys={{ xTrends: features.xApi, googleTrends: true, youtube: features.youtube, newsFeeds: true, fixtures: features.football }}
         xConfigured={features.xApi}
         connected={{
-          youtube: connected.includes("youtube"),
-          instagram: connected.includes("instagram"),
-          tiktok: connected.includes("tiktok"),
+          youtube: isConnected("youtube"),
+          instagram: isConnected("instagram"),
+          tiktok: isConnected("tiktok"),
         }}
       />
     </div>

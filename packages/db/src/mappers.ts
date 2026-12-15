@@ -67,7 +67,7 @@ export interface DraftRow {
   edits: Array<{ field: string; before: string; after: string; channel: string; created_at: string }>;
   posts: Array<{ platform: string; url: string; posted_at: string; via: string }>;
   metrics: Array<{ platform: string; views: number; likes: number; comments: number; shares: number; checked_at: string; source: string }>;
-  events: Array<{ id: number; stage: string; note: string | null; at: string }>;
+  events?: Array<{ id: number; stage: string; note: string | null; at: string }>;
 }
 
 interface ReviewRow {
@@ -79,6 +79,9 @@ interface ReviewRow {
 
 export const DRAFT_SELECT =
   "*, trend:trends(*, evidence(*), usage(cost_usd)), claims(*), review:reviews(*), edits(*), posts(*), metrics(*), events:pipeline_events(*)";
+
+/** For list pages: no evidence and no timeline, which are most of a draft's size. */
+export const DRAFT_SUMMARY_SELECT = "*, trend:trends(*, usage(cost_usd)), claims(*), review:reviews(*), edits(*), posts(*), metrics(*)";
 
 export function toEvidence(row: EvidenceRow): Evidence {
   return {
@@ -148,7 +151,7 @@ export function toDraft(row: DraftRow): Draft {
     edits: row.edits.map((edit) => ({ ...edit, at: edit.created_at })),
     posts: row.posts.map((post) => ({ platform: post.platform, url: post.url, postedAt: post.posted_at, via: post.via })),
     metrics: row.metrics.map((metric) => ({ ...metric, checkedAt: metric.checked_at })),
-    timeline: [...row.events]
+    timeline: [...(row.events ?? [])]
       .sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id)
       // An unrecognised stage (say, from a newer worker) is skipped rather than breaking every page that lists drafts.
       .filter((event) => PipelineStage.safeParse(event.stage).success)

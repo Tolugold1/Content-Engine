@@ -50,19 +50,41 @@ describe("retryDraft", () => {
   });
 });
 
-describe("discarding failed drafts", () => {
-  it("deletes only failed drafts, and reports unknown ones", async () => {
+describe("deleting drafts", () => {
+  it("deletes a draft in any finished status and removes its files", async () => {
     const repo = new MemoryRepository();
+    const removed: string[] = [];
+    const service = createReviewService(repo, { removeMedia: async (id) => void removed.push(id) });
     const [pending] = await repo.listDrafts({ status: "pending_review" });
     const [failed] = await repo.listDrafts({ status: "failed" });
     if (!pending || !failed) throw new Error("sample drafts missing");
-    const service = createReviewService(repo);
 
-    await expect(service.discardDraft(pending.id)).rejects.toBeInstanceOf(ReviewRuleError);
-    await expect(service.discardDraft("nope")).rejects.toBeInstanceOf(DraftNotFoundError);
-    await service.discardDraft(failed.id);
+    await service.deleteDraft(pending.id);
+    await service.deleteDraft(failed.slug);
+    expect(await repo.getDraft(pending.id)).toBeNull();
     expect(await repo.getDraft(failed.id)).toBeNull();
-    expect(await service.discardFailedDrafts()).toBe((await repo.listDrafts({ status: "failed" })).length + 0);
+    expect(removed).toEqual([pending.id, failed.id]);
+    await expect(service.deleteDraft("nope")).rejects.toBeInstanceOf(DraftNotFoundError);
+  });
+
+  it("refuses a video that is still rendering", async () => {
+    const repo = new MemoryRepository();
+    const [rendering] = await repo.listDrafts({ status: "rendering" });
+    if (!rendering) throw new Error("sample has no rendering draft");
+    await expect(createReviewService(repo).deleteDraft(rendering.id)).rejects.toBeInstanceOf(ReviewRuleError);
+    expect(await repo.getDraft(rendering.id)).not.toBeNull();
+  });
+
+  it("still deletes when removing the files fails, and clears all failed drafts at once", async () => {
+    const repo = new MemoryRepository();
+    const service = createReviewService(repo, {
+      removeMedia: async () => {
+        throw new Error("storage down");
+      },
+    });
+    const failedCount = (await repo.listDrafts({ status: "failed" })).length;
+    expect(await service.discardFailedDrafts()).toBe(failedCount);
+    expect(await repo.listDrafts({ status: "failed" })).toEqual([]);
   });
 });
 

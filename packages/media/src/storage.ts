@@ -1,4 +1,11 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { requireFeature } from "@content-engine/config";
 
@@ -26,16 +33,46 @@ export class R2Storage {
     return Buffer.from(await result.Body.transformToByteArray());
   }
 
-  /** Short-lived link. Pass `downloadName` to make browsers save the file instead of playing it. */
-  signedUrl(key: string, options: { expiresInSeconds?: number; downloadName?: string } = {}): Promise<string> {
+  async delete(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  /** Deletes every file under a folder (e.g. `drafts/<id>/`). Returns how many were removed. */
+  async deletePrefix(prefix: string): Promise<number> {
+    if (!prefix.endsWith("/") || prefix.length < 3) throw new Error(`Refusing to delete "${prefix}": pass a folder ending in /`);
+    let removed = 0;
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }));
+      const keys = (page.Contents ?? []).flatMap((item) => (item.Key ? [{ Key: item.Key }] : []));
+      if (keys.length > 0) {
+        await this.client.send(new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys, Quiet: true } }));
+        removed += keys.length;
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return removed;
+  }
+
+  /**
+   * Temporary link. Pass `downloadName` to make browsers save the file instead of playing it.
+   * Links are signed for a fixed window (`stableFor`), so the same file gets the same link within it
+   * and the browser can reuse what it already downloaded.
+   */
+  signedUrl(key: string, options: { expiresInSeconds?: number; downloadName?: string; stableForSeconds?: number } = {}): Promise<string> {
+    const expiresIn = options.expiresInSeconds ?? 3_600;
+    const window = options.stableForSeconds;
+    const signingDate = window ? new Date(Math.floor(Date.now() / (window * 1000)) * window * 1000) : undefined;
     return getSignedUrl(
       this.client,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
         ...(options.downloadName ? { ResponseContentDisposition: `attachment; filename="${options.downloadName}"` } : {}),
+        ...(window ? { ResponseCacheControl: `private, max-age=${expiresIn - window}` } : {}),
       }),
-      { expiresIn: options.expiresInSeconds ?? 3_600 },
+      // A link signed at the start of the window still lasts `expiresIn` from the moment it is handed out.
+      { expiresIn: window ? expiresIn + window : expiresIn, ...(signingDate ? { signingDate } : {}) },
     );
   }
 }
@@ -55,12 +92,18 @@ export function getStorage(): R2Storage {
   return storage;
 }
 
+/** A short, time-ordered id for one render's files. */
+export const renderVersion = () => Date.now().toString(36);
+
 /** Storage layout: one folder per draft. */
 export const mediaKeys = {
   audio: (draftId: string) => `drafts/${draftId}/voice.mp3`,
   clip: (draftId: string, scene: number) => `drafts/${draftId}/clip-${scene}.mp4`,
   upload: (draftId: string, scene: number, extension: string) => `drafts/${draftId}/upload-${scene}.${extension}`,
   visual: (draftId: string, scene: number, n: number) => `drafts/${draftId}/visual-${scene}-${n}.jpg`,
-  video: (draftId: string) => `drafts/${draftId}/video.mp4`,
-  still: (draftId: string) => `drafts/${draftId}/still.png`,
+  /** Each render gets its own name (`version`), so browsers never show a cached older render. */
+  video: (draftId: string, version = renderVersion()) => `drafts/${draftId}/video-${version}.mp4`,
+  still: (draftId: string, version = renderVersion()) => `drafts/${draftId}/still-${version}.jpg`,
+  /** Every file of a draft. */
+  folder: (draftId: string) => `drafts/${draftId}/`,
 };

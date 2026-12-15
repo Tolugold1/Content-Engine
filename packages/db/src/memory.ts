@@ -1,11 +1,15 @@
 import {
   applyReview,
+  emptyConnection,
+  type AutoPostPlatform,
+  type PlatformConnection,
   editCaption,
   markPosted,
   ReviewConflictError,
   ReviewRuleError,
   type ChatSession,
   type Draft,
+  type DraftStatus,
   type Evidence,
   type Job,
   type JobPatch,
@@ -20,7 +24,7 @@ import {
   type UsageRecord,
 } from "@content-engine/core";
 import { randomUUID } from "node:crypto";
-import { DraftNotFoundError, type DraftFilter, type NewEvidence, type NewTrend, type Repository } from "./repository";
+import { DraftNotFoundError, type DraftFilter, type DraftMediaRef, type NewEvidence, type NewTrend, type Repository } from "./repository";
 import { createSampleDrafts } from "./sample-data";
 
 interface MemoryState {
@@ -31,6 +35,7 @@ interface MemoryState {
   health: Map<string, SourceHealth>;
   settings: StoredSettings | null;
   jobs: Array<Job & { runId: string | null }>;
+  connections: Map<AutoPostPlatform, PlatformConnection>;
 }
 
 const now = () => new Date().toISOString();
@@ -54,6 +59,7 @@ export class MemoryRepository implements Repository {
       health: new Map(),
       settings: null,
       jobs: [],
+      connections: new Map(),
     };
   }
 
@@ -71,7 +77,8 @@ export class MemoryRepository implements Repository {
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, filter.limit ?? 200)
-      .map((draft) => this.withCost(draft));
+      .map((draft) => this.withCost(draft))
+      .map((draft) => (filter.summary ? { ...draft, evidence: [], timeline: [] } : draft));
   }
 
   async getDraft(idOrSlug: string): Promise<Draft | null> {
@@ -85,8 +92,17 @@ export class MemoryRepository implements Repository {
     draft.scenes = structuredClone(scenes);
   }
 
-  async deleteFailedDraft(id: string): Promise<boolean> {
-    const index = this.state.drafts.findIndex((item) => item.id === id && item.status === "failed");
+  async getDraftMedia(idOrSlug: string): Promise<DraftMediaRef | null> {
+    const draft = this.state.drafts.find((item) => item.id === idOrSlug || item.slug === idOrSlug);
+    return draft ? { id: draft.id, slug: draft.slug, media: { ...draft.media } } : null;
+  }
+
+  async countDrafts(status: DraftStatus): Promise<number> {
+    return this.state.drafts.filter((draft) => draft.status === status).length;
+  }
+
+  async deleteDraft(id: string, statuses: readonly DraftStatus[]): Promise<boolean> {
+    const index = this.state.drafts.findIndex((item) => item.id === id && statuses.includes(item.status));
     if (index < 0) return false;
     this.state.drafts.splice(index, 1);
     for (const job of this.state.jobs) if (job.draftId === id) job.draftId = null;
@@ -222,6 +238,25 @@ export class MemoryRepository implements Repository {
   async saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings> {
     this.state.settings = { ...structuredClone(settings), updatedAt: now() };
     return structuredClone(this.state.settings);
+  }
+
+  async getConnection(platform: AutoPostPlatform): Promise<PlatformConnection | null> {
+    const found = this.state.connections.get(platform);
+    return found ? structuredClone(found) : null;
+  }
+
+  async listConnections(): Promise<PlatformConnection[]> {
+    return [...this.state.connections.values()].map((item) => structuredClone(item));
+  }
+
+  async saveConnection(
+    platform: AutoPostPlatform,
+    patch: Partial<Omit<PlatformConnection, "platform" | "updatedAt">>,
+  ): Promise<PlatformConnection> {
+    const current = this.state.connections.get(platform) ?? emptyConnection(platform);
+    const next = { ...current, ...patch, platform, updatedAt: now() };
+    this.state.connections.set(platform, next);
+    return structuredClone(next);
   }
 
   async startJob(job: NewJob): Promise<Job> {

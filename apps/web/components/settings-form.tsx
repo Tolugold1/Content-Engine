@@ -45,14 +45,10 @@ const STAGES: Array<{ key: keyof CostSettings["models"]; label: string; hint: st
   { key: "vision", label: "Screenshot reading", hint: "Reads views from a screenshot when you paste one." },
 ];
 
-const AUTO_POST_COPY: Record<AutoPostPlatform, { label: string; hint: string; setup: string }> = {
-  youtube: {
-    label: "YouTube Shorts",
-    hint: "Uploads to your channel, marked as AI-voice content.",
-    setup: "Add the YouTube keys from RUNBOOK “Auto-posting”.",
-  },
-  instagram: { label: "Instagram Reels", hint: "Publishes a Reel to your business account.", setup: "Coming in the next update." },
-  tiktok: { label: "TikTok", hint: "Publishes to your TikTok account.", setup: "Coming in the next update." },
+const AUTO_POST_COPY: Record<AutoPostPlatform, { label: string; hint: string }> = {
+  youtube: { label: "YouTube Shorts", hint: "Uploads to your channel, marked as AI-voice content." },
+  instagram: { label: "Instagram Reels", hint: "Publishes a Reel to your professional account." },
+  tiktok: { label: "TikTok", hint: "Publishes to your TikTok account, marked as AI-generated." },
 };
 
 const CHECKPOINTS = [6, 24, 72, 168];
@@ -92,7 +88,7 @@ export function SettingsForm({
   timeZone: string;
   keys: Record<SourceKey, boolean>;
   xConfigured: boolean;
-  /** Which platforms have working keys, so they can actually be posted to. */
+  /** Which platforms are signed in, so they can actually be posted to. */
   connected: Record<AutoPostPlatform, boolean>;
 }) {
   const [costs, setCosts] = useState<CostSettings>(initial.costs);
@@ -246,7 +242,7 @@ export function SettingsForm({
               <Row
                 key={platform}
                 label={copy.label}
-                hint={connected[platform] ? copy.hint : `Not connected yet. ${copy.setup}`}
+                hint={connected[platform] ? copy.hint : "Not connected yet. Connect it under Connected accounts above."}
                 htmlFor={`autopost-${platform}`}
               >
                 <Toggle

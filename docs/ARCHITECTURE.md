@@ -12,7 +12,7 @@ The engine is generic; **Golden Gist by Tolugold** is its first brand (`packages
 flowchart LR
   subgraph Sources
     X[X trends + search]
-    GT[Google Trends NG]
+    GT[Google Trends NG, US, GB]
     YT[YouTube popular NG]
     RSS[News feeds]
     FX[Fixtures]
@@ -90,10 +90,15 @@ Each step is retried on its own, so a render hiccup never re-runs (or re-bills) 
 | POST   | `/api/drafts/:id/uploads?scene=N`     | Multipart `file` (JPEG/PNG/WebP/MP4, 50 MB) attached to a scene; 415 wrong type, 413 too large, 422 once reviewed |
 | DELETE | `/api/drafts/:id/uploads?scene=N`     | Removes your upload from a scene                                                                                  |
 | POST   | `/api/drafts/:id/rerender`            | Renders again (new voice, same script) so uploads show; 202, 422 unless waiting for review or failed              |
-| DELETE | `/api/drafts/:id`                     | Discards a failed draft and everything attached to it (404 unknown, 422 when it is not failed)                    |
+| DELETE | `/api/drafts/:id`                     | Deletes a draft, everything attached to it and its files (404 unknown, 422 while it is still rendering)           |
 | POST   | `/api/jobs/:id/stop`                  | Stops a running job; the worker quits at its next step (or mid-render) and a rendering draft becomes failed       |
 | DELETE | `/api/jobs/:id`                       | Removes a finished or failed job from the Activity list (422 while it is still running)                           |
 | PUT    | `/api/settings`                       | Replaces every cost setting in one write; 400 with the issues when invalid                                        |
+| GET    | `/api/connections`                    | YouTube, Instagram and TikTok: connected or not, account name, redirect address (never keys or tokens)            |
+| PUT    | `/api/connections/:platform`          | `{clientId, clientSecret}` of the developer app; blank fields keep what is saved                                  |
+| DELETE | `/api/connections/:platform`          | Signs the account out; the app keys stay                                                                          |
+| GET    | `/api/connections/:platform/start`    | Browser only: sets a state cookie and redirects to the platform's sign-in page                                    |
+| GET    | `/api/connections/:platform/callback` | Browser only: checks the state, swaps the code for tokens, saves them, back to Settings                           |
 | GET    | `/api/health`                         | Which integrations are configured (public)                                                                        |
 | POST   | `/api/telegram/webhook`               | Telegram updates (secret-token verified)                                                                          |
 
@@ -117,6 +122,9 @@ holding the cost settings as validated JSON. RLS is on everywhere; only the serv
 `supabase/migrations/20261210000000_jobs.sql`: `jobs`, one row per scan, video or retry with its current step. The worker
 updates it inside Inngest steps; on failure the worker marks it failed and sends a Telegram alert. The dashboard polls
 `/api/jobs` (3s while something runs, 15s idle), shows the Activity panel and raises a toast when a job finishes or fails.
+`supabase/migrations/20261215000000_platform_connections.sql`: `platform_connections`, one row per social platform with the
+developer app's keys and the sign-in tokens. The worker refreshes tokens before they expire (`authFor` in
+`packages/publishers`) and saves TikTok's rotating refresh token each time.
 
 ## Cost settings
 

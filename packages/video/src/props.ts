@@ -55,7 +55,7 @@ export const SAMPLE_PROPS: VideoProps = {
   hashtag: "#GoldenGist",
   hook: "Kezi B got married and NOBODY was invited?",
   question: "Secret wedding: romantic or rude to the aunties?",
-  outro: "That's your Golden Gist. Drop your take below.",
+  outro: "That's the gist. Follow for more.",
   scenes: [
     { text: "Kezi B got married and NOBODY was invited?", visual: "Kinetic title", start: 0, end: 3 },
     { text: "Two outlets confirm the photos went up on Friday night.", visual: "Source chips", start: 3, end: 7 },

@@ -17,8 +17,8 @@ const good: Script = {
       durationSec: 6,
     },
     {
-      text: "But no outlet has confirmed it, so for now this is pure gist, not news.",
-      visual: "Source chips",
+      text: "Nobody close to him has said a word, so for now this is pure gist, not news.",
+      visual: "Kinetic title",
       imageQuery: "",
       clipQuery: "",
       durationSec: 5,
@@ -63,12 +63,17 @@ describe("graders", () => {
       .filter((g) => !g.passed)
       .map((g) => g.name);
     expect(failed).toEqual(
-      expect.arrayContaining(["hedges unconfirmed claims", "no hashtags or emoji in speech", "ends with the question"]),
+      expect.arrayContaining(["frames chatter as people's claims", "no hashtags or emoji in speech", "ends with the question"]),
     );
   });
 
-  it("requires the single source to be named", () => {
+  it("fails a script that names an outlet or uses a disclaimer", () => {
     const single = CASES.find((c) => c.id === "celebrity-single-source")!;
-    expect(gradeScript({ ...good, tone: "comedy" }, single).find((g) => g.name.startsWith("attributes"))?.passed).toBe(false);
+    const outlet = single.dossier.evidence[0]!.outlet;
+    const named = { ...good, scenes: [...good.scenes, { ...good.scenes[1]!, text: `${outlet} says it is not confirmed yet.` }] };
+    const failed = gradeScript({ ...named, tone: "comedy" }, single)
+      .filter((g) => !g.passed)
+      .map((g) => g.name);
+    expect(failed).toEqual(expect.arrayContaining(["never names outlets", "no disclaimers"]));
   });
 });
