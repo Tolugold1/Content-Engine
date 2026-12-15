@@ -7,7 +7,9 @@ import {
   type ChatSession,
   type Draft,
   type Evidence,
+  type AutoPostPlatform,
   type Job,
+  type PlatformConnection,
   type JobPatch,
   type NewDraft,
   type NewJob,
@@ -296,6 +298,39 @@ export class SupabaseRepository implements Repository {
     return toStoredSettings(row);
   }
 
+  async getConnection(platform: AutoPostPlatform): Promise<PlatformConnection | null> {
+    const row = unwrap(await this.db.from("platform_connections").select("*").eq("platform", platform).maybeSingle(), "getConnection");
+    return row ? toConnection(row as Record<string, unknown>) : null;
+  }
+
+  async listConnections(): Promise<PlatformConnection[]> {
+    const rows = unwrap(await this.db.from("platform_connections").select("*"), "listConnections") as Record<string, unknown>[];
+    return rows.map(toConnection);
+  }
+
+  async saveConnection(
+    platform: AutoPostPlatform,
+    patch: Partial<Omit<PlatformConnection, "platform" | "updatedAt">>,
+  ): Promise<PlatformConnection> {
+    const columns: Record<string, unknown> = { platform, updated_at: new Date().toISOString() };
+    const map: Record<string, string> = {
+      clientId: "client_id",
+      clientSecret: "client_secret",
+      accountName: "account_name",
+      accountId: "account_id",
+      accessToken: "access_token",
+      refreshToken: "refresh_token",
+      expiresAt: "expires_at",
+      connectedAt: "connected_at",
+    };
+    for (const [key, value] of Object.entries(patch)) if (key in map && value !== undefined) columns[map[key]!] = value;
+    const row = unwrap(
+      await this.db.from("platform_connections").upsert(columns, { onConflict: "platform" }).select().single(),
+      "saveConnection",
+    ) as Record<string, unknown>;
+    return toConnection(row);
+  }
+
   async startJob(job: NewJob): Promise<Job> {
     const row = unwrap(
       await this.db
@@ -404,4 +439,21 @@ export class SupabaseRepository implements Repository {
     }
     throw new Error(`${name}: ${error.message}`);
   }
+}
+
+function toConnection(row: Record<string, unknown>): PlatformConnection {
+  const text = (key: string) => (typeof row[key] === "string" && row[key] !== "" ? (row[key] as string) : null);
+  const time = (key: string) => (row[key] ? new Date(row[key] as string).toISOString() : null);
+  return {
+    platform: row.platform as AutoPostPlatform,
+    clientId: text("client_id"),
+    clientSecret: text("client_secret"),
+    accountName: text("account_name"),
+    accountId: text("account_id"),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    expiresAt: time("expires_at"),
+    connectedAt: time("connected_at"),
+    updatedAt: time("updated_at") ?? new Date().toISOString(),
+  };
 }

@@ -62,7 +62,7 @@ export function Toggle({
   );
 }
 
-const inputClass =
+export const inputClass =
   "h-10 rounded-xl border border-white/10 bg-black/40 px-3 text-sm text-cream focus:border-gold/50 focus:outline-none disabled:opacity-50";
 
 export function NumberInput({

@@ -1,6 +1,6 @@
 import { nextPostingSlot, SCHEDULE, type AutoPostPlatform } from "@content-engine/core";
 import { getStorage } from "@content-engine/media";
-import { connectedPlatforms, getPublisher } from "@content-engine/publishers";
+import { authFor, connectedPlatforms, getPublisher } from "@content-engine/publishers";
 import { events, inngest, sendEvent } from "@content-engine/services";
 import { escapeHtml } from "@content-engine/telegram";
 import { activeCosts, localTime, repo, telegramOrNull } from "../context";
@@ -10,7 +10,7 @@ import { publishDraft, summariseOutcomes, type AutoPostOutcome } from "../pipeli
 async function platformsToPost(): Promise<AutoPostPlatform[]> {
   const { autoPost } = await activeCosts();
   if (!autoPost.enabled) return [];
-  const connected = new Set(connectedPlatforms());
+  const connected = new Set(await connectedPlatforms(repo()));
   return autoPost.platforms.filter((platform) => connected.has(platform));
 }
 
@@ -45,6 +45,8 @@ export const autoPost = inngest.createFunction(
         publishDraft(draftId, publisher, {
           getDraft: (id) => repo().getDraft(id),
           readVideo: (key) => getStorage().get(key),
+          videoUrl: (key) => getStorage().signedUrl(key, { expiresInSeconds: 3600 }),
+          getAuth: (target) => authFor(repo(), target),
           recordPost: async (id, target, url) => {
             await repo().recordPost(id, target, url, "api");
             await sendEvent("draft/posted", { draftId: id, platform: target, url });

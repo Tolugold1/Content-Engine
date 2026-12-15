@@ -1,6 +1,8 @@
 "use server";
 
 import { Platform } from "@content-engine/core";
+import { getRepository } from "@content-engine/db";
+import { disconnect, isAutoPostPlatform, saveAppKeys } from "@content-engine/publishers";
 import { saveCosts } from "@content-engine/services";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -92,5 +94,24 @@ export async function retryDraftAction(id: string): Promise<ActionResult> {
   return run(async () => {
     await reviews().retryDraft(DraftId.parse(id));
     return "Retrying voice and video. You'll get a Telegram message when it's ready.";
+  });
+}
+
+const ConnectionPlatform = z.string().refine(isAutoPostPlatform, "Unknown platform");
+const AppKeys = z.object({ clientId: z.string().max(500), clientSecret: z.string().max(500) });
+
+export async function saveConnectionKeysAction(platform: string, keys: { clientId: string; clientSecret: string }): Promise<ActionResult> {
+  return run(async () => {
+    const parsed = AppKeys.parse(keys);
+    if (!parsed.clientId.trim() && !parsed.clientSecret.trim()) return "Nothing to save.";
+    await saveAppKeys(getRepository(), ConnectionPlatform.parse(platform), parsed);
+    return "Keys saved. Now press Connect.";
+  });
+}
+
+export async function disconnectAccountAction(platform: string): Promise<ActionResult> {
+  return run(async () => {
+    await disconnect(getRepository(), ConnectionPlatform.parse(platform));
+    return "Disconnected. Auto-posting to it stops until you connect again.";
   });
 }

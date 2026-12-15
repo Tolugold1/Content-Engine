@@ -1,5 +1,8 @@
 import {
   applyReview,
+  emptyConnection,
+  type AutoPostPlatform,
+  type PlatformConnection,
   editCaption,
   markPosted,
   ReviewConflictError,
@@ -31,6 +34,7 @@ interface MemoryState {
   health: Map<string, SourceHealth>;
   settings: StoredSettings | null;
   jobs: Array<Job & { runId: string | null }>;
+  connections: Map<AutoPostPlatform, PlatformConnection>;
 }
 
 const now = () => new Date().toISOString();
@@ -54,6 +58,7 @@ export class MemoryRepository implements Repository {
       health: new Map(),
       settings: null,
       jobs: [],
+      connections: new Map(),
     };
   }
 
@@ -222,6 +227,25 @@ export class MemoryRepository implements Repository {
   async saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings> {
     this.state.settings = { ...structuredClone(settings), updatedAt: now() };
     return structuredClone(this.state.settings);
+  }
+
+  async getConnection(platform: AutoPostPlatform): Promise<PlatformConnection | null> {
+    const found = this.state.connections.get(platform);
+    return found ? structuredClone(found) : null;
+  }
+
+  async listConnections(): Promise<PlatformConnection[]> {
+    return [...this.state.connections.values()].map((item) => structuredClone(item));
+  }
+
+  async saveConnection(
+    platform: AutoPostPlatform,
+    patch: Partial<Omit<PlatformConnection, "platform" | "updatedAt">>,
+  ): Promise<PlatformConnection> {
+    const current = this.state.connections.get(platform) ?? emptyConnection(platform);
+    const next = { ...current, ...patch, platform, updatedAt: now() };
+    this.state.connections.set(platform, next);
+    return structuredClone(next);
   }
 
   async startJob(job: NewJob): Promise<Job> {

@@ -38,10 +38,17 @@ const EnvSchema = z.object({
 
   X_BEARER_TOKEN: optional,
   YOUTUBE_API_KEY: optional,
-  /** Uploading to your own channel (auto-post). Run `pnpm connect:youtube` to get the refresh token. */
+  /**
+   * Auto-posting app keys. Optional here: they can be typed on the Settings page instead, and the accounts are
+   * connected there with one click. YOUTUBE_REFRESH_TOKEN is the older setup and still works.
+   */
   YOUTUBE_CLIENT_ID: optional,
   YOUTUBE_CLIENT_SECRET: optional,
   YOUTUBE_REFRESH_TOKEN: optional,
+  INSTAGRAM_APP_ID: optional,
+  INSTAGRAM_APP_SECRET: optional,
+  TIKTOK_CLIENT_KEY: optional,
+  TIKTOK_CLIENT_SECRET: optional,
   FOOTBALL_DATA_API_KEY: optional,
 
   TELEGRAM_BOT_TOKEN: optional,
@@ -90,7 +97,6 @@ export const FEATURES = {
   telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_WEBHOOK_SECRET"],
   xApi: ["X_BEARER_TOKEN"],
   youtube: ["YOUTUBE_API_KEY"],
-  youtubeUpload: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"],
   football: ["FOOTBALL_DATA_API_KEY"],
 } as const satisfies Record<string, readonly (keyof Env)[]>;
 
@@ -106,7 +112,6 @@ export const FEATURE_DOCS: Record<Feature, string> = {
   telegram: "telegram",
   xApi: "x-api",
   youtube: "youtube",
-  youtubeUpload: "youtube-upload",
   football: "football-data",
 };
 

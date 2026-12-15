@@ -1,5 +1,7 @@
 import type {
+  AutoPostPlatform,
   ChatSession,
+  PlatformConnection,
   Draft,
   DraftMedia,
   DraftStatus,
@@ -84,6 +86,15 @@ export interface Repository {
   // Dashboard settings (single row; null until first saved)
   getSettings(): Promise<StoredSettings | null>;
   saveSettings(settings: Omit<StoredSettings, "updatedAt">): Promise<StoredSettings>;
+
+  // Social accounts for auto-posting (contain secrets: server-side only)
+  getConnection(platform: AutoPostPlatform): Promise<PlatformConnection | null>;
+  listConnections(): Promise<PlatformConnection[]>;
+  /** Creates or updates the row; fields left out keep their value. */
+  saveConnection(
+    platform: AutoPostPlatform,
+    patch: Partial<Omit<PlatformConnection, "platform" | "updatedAt">>,
+  ): Promise<PlatformConnection>;
 
   // Activity (progress and failures of background jobs)
   startJob(job: NewJob): Promise<Job>;
