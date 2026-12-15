@@ -3,7 +3,7 @@ import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 import type { Script } from "./writer";
 
-export const JUDGE_PROMPT_VERSION = "judge-v2";
+export const JUDGE_PROMPT_VERSION = "judge-v3";
 
 const JudgeSchema = z.object({
   verdicts: z.array(
@@ -19,12 +19,18 @@ const JudgeSchema = z.object({
 const SYSTEM = `You check short news-video scripts before a human sees them. Be strict; a wrong video is worse than no video.
 
 For each claim you get its sourcing status and the evidence passages.
+The video never names news outlets out loud, by design; do not ask for an outlet to be named.
 - supported: the evidence directly supports the claim AND the spoken wording matches the status:
-  confirmed (2+ outlets) may be stated plainly; reported (1 outlet) must be framed as a report ("reports say..."), naming the outlet is NOT required;
-  chatter (no outlet) must be clearly framed as people's claims or as unconfirmed.
-- misframed: the content is supported, but the wording overstates it (e.g. chatter or a single report stated as fact).
+  confirmed (2+ outlets) may be stated plainly.
+  reported (1 credible outlet) may be stated plainly when it is a plain factual detail (who, what, where, when, a number in the article).
+  It needs report framing ("reports say", "according to reports", "reportedly") only when it is an allegation, an accusation,
+  a cause of death, a crime, or something other reporting disputes.
+  chatter (no outlet) must be framed as what people are saying.
+- misframed: the content is supported, but the wording goes beyond the evidence: an allegation or chatter stated as fact,
+  an exaggeration, or more certainty than the source gives.
 - unsupported: the evidence does not support the claim, or contradicts it.
-Also list factual statements in the spoken script that are not in the claims list. Jokes, opinions and questions are not claims.`;
+Also list factual statements in the spoken script that are not in the claims list. Jokes, opinions, questions, reactions
+("people are fuming") and the sign-off are not claims. A statement that just restates a listed claim in other words is not unlisted.`;
 
 export interface ClaimCheck {
   claims: Array<{ text: string; status: ClaimStatus; evidenceIds: string[]; verdict: JudgeVerdict; note: string }>;

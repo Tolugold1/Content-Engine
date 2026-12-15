@@ -75,6 +75,7 @@ export interface Repository {
    * (checked in the same write). False when it is missing or in another status.
    */
   deleteDraft(id: string, statuses: readonly DraftStatus[]): Promise<boolean>;
+  /** Stories seen since then, except one whose only video failed (it gets one more try). */
   recentTrendTitles(sinceIso: string): Promise<string[]>;
   countDraftsSince(sinceIso: string): Promise<number>;
   listUsage(sinceIso: string): Promise<UsageRecord[]>;

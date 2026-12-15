@@ -110,7 +110,14 @@ export class MemoryRepository implements Repository {
   }
 
   async recentTrendTitles(sinceIso: string): Promise<string[]> {
-    return [...this.state.trends.values()].filter((trend) => trend.detectedAt >= sinceIso).map((trend) => trend.title);
+    return [...this.state.trends.values()]
+      .filter((trend) => trend.detectedAt >= sinceIso)
+      .filter((trend) => {
+        // A story whose one video failed was never covered, so it gets one more try.
+        const drafts = this.state.drafts.filter((draft) => draft.trend.id === trend.id);
+        return !(drafts.length === 1 && drafts[0]!.status === "failed");
+      })
+      .map((trend) => trend.title);
   }
 
   async countDraftsSince(sinceIso: string): Promise<number> {

@@ -2,7 +2,7 @@ import { BRAND, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v6";
+export const WRITER_PROMPT_VERSION = "writer-v7";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -57,10 +57,12 @@ Structure:
 - Vary the opening and the rhythm from video to video; never start with "Breaking" or the channel name.
 
 Accuracy rules (most important):
-- Every factual statement in the script must appear in "claims" with the IDs of the evidence that supports it.
+- Every factual statement in the script, background included, must appear in "claims" with the IDs of ALL the evidence that supports it
+  (cite every outlet that says it, not just one). Only state facts that are in the evidence.
 - Never name a news outlet, website or journalist in the spoken text ("Punch reports", "according to Vanguard"). The checked sources stay on the review screen, not in the video.
 - Claims supported by two or more different outlets may be stated plainly.
-- Claims supported by only one outlet: leave them out. If one is essential, frame it as a report without naming anyone ("reports say...").
+- Claims supported by one outlet may be stated plainly when they are plain details (who, what, where, when, a figure from the article).
+  Allegations, accusations, causes of death, crimes and disputed points from a single outlet must be framed as reports ("reports say...", "reportedly"), without naming anyone.
 - Claims with no outlet are social chatter. Leave them out of the script. If one is central to the story, attribute it to the people saying it ("people on X are saying...") and keep it to a single line.
 - Never use phrases like "not confirmed", "unconfirmed", "yet to be confirmed" or "unverified", and never end a scene on a disclaimer. Confirm with sources or leave the claim out.
 - Never invent facts, quotes, numbers, dates or names. Never present a rumour as fact. No insults about real people; joke about situations, not identities. Do not mention private individuals.
@@ -113,7 +115,7 @@ export function formatDossier(dossier: Dossier, evidenceText: string): string {
 export async function writeScript(ctx: AiContext, dossier: Dossier, feedback?: { previous: Script; issues: string[] }): Promise<Script> {
   const { text, idFor } = labelEvidence(dossier.evidence);
   const revision = feedback
-    ? `\n\nYour previous draft failed the claim check. Fix every issue and keep what worked.\nIssues:\n${feedback.issues.map((issue) => `- ${issue}`).join("\n")}\n\nPrevious draft:\n${JSON.stringify(feedback.previous)}`
+    ? `\n\nYour previous draft failed the claim check. Fix every issue and keep what worked. If an issue can't be fixed with the evidence above, delete that sentence instead of rewording it. Don't add new facts.\nIssues:\n${feedback.issues.map((issue) => `- ${issue}`).join("\n")}\n\nPrevious draft:\n${JSON.stringify(feedback.previous)}`
     : "";
   const script = await runStructured(ctx, {
     stage: feedback ? "script_revision" : "script",
