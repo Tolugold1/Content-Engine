@@ -12,7 +12,7 @@ The engine is generic; **Golden Gist by Tolugold** is its first brand (`packages
 flowchart LR
   subgraph Sources
     X[X trends + search]
-    GT[Google Trends NG]
+    GT[Google Trends NG, US, GB]
     YT[YouTube popular NG]
     RSS[News feeds]
     FX[Fixtures]

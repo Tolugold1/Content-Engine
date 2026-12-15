@@ -8,8 +8,8 @@ import { fetchText } from "./http";
  */
 export async function fetchTrendingTopics(): Promise<string[]> {
   try {
-    const xml = await fetchText("Google Trends", `https://trends.google.com/trending/rss?geo=${SOURCES.googleTrendsGeo}`, {}, 8_000);
-    return parseGoogleTrends(xml)
+    const xml = await fetchText("Google Trends", `https://trends.google.com/trending/rss?geo=${SOURCES.googleTrendsGeos[0]}`, {}, 8_000);
+    return parseGoogleTrends(xml, SOURCES.googleTrendsGeos[0])
       .map((item) => item.title)
       .slice(0, 40);
   } catch {

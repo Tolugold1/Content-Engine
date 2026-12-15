@@ -52,13 +52,29 @@ const STOPWORDS = new Set([
   "your",
 ]);
 
-/** Always-fitting tags for each kind of story: broad reach, steady audience. */
-const EVERGREEN: Record<Category, string[]> = {
-  celebrity: ["#NaijaCelebrity", "#Naija"],
-  football: ["#Football", "#NaijaFootball"],
-  news: ["#NigeriaNews", "#Naija"],
-  culture: ["#NaijaCulture", "#Naija"],
+/** Always-fitting tags for each kind of story: broad reach, steady audience. Nigerian stories get local tags, others global ones. */
+const EVERGREEN: Record<"local" | "global", Record<Category, string[]>> = {
+  local: {
+    celebrity: ["#NaijaCelebrity", "#Naija"],
+    football: ["#Football", "#NaijaFootball"],
+    news: ["#NigeriaNews", "#Naija"],
+    culture: ["#NaijaCulture", "#Naija"],
+  },
+  global: {
+    celebrity: ["#CelebrityNews", "#Trending"],
+    football: ["#Football", "#FootballNews"],
+    news: ["#WorldNews", "#Trending"],
+    culture: ["#PopCulture", "#Trending"],
+  },
 };
+
+const NIGERIAN =
+  /\b(nigeria\w*|naija|lagos|abuja|kano|ibadan|port harcourt|enugu|kaduna|benin city|super eagles|super falcons|nollywood|afrobeats|tinubu|inec|efcc|cbn|naira)\b/i;
+
+/** True when a story is about Nigeria (its people, places or institutions). */
+export function isNigerianStory(text: string): boolean {
+  return NIGERIAN.test(text);
+}
 
 /** Words in a phrase that carry meaning (3+ letters, not filler). */
 export function significantWords(text: string): string[] {
@@ -109,7 +125,7 @@ export function pickHashtags(input: HashtagInput, max = 6): string[] {
     .slice(0, 2);
   for (const match of trendingMatches) add(toHashtag(match.topic));
 
-  const evergreen = EVERGREEN[input.category];
+  const evergreen = EVERGREEN[isNigerianStory(`${input.title} ${input.hook}`) ? "local" : "global"][input.category];
   const reserved = Math.min(evergreen.length, 2);
   const room = () => max - picked.length - reserved;
   for (const tag of input.scriptTags) {

@@ -1,5 +1,5 @@
 import type { Draft } from "@content-engine/core";
-import { BRAND } from "@content-engine/core";
+import { outroFor } from "@content-engine/core";
 import {
   buildNarration,
   findClip,
@@ -28,7 +28,7 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
   await progress(step, jobId, "Recording your voice");
 
   const voice = await step.run("voice", async () => {
-    const narration = buildNarration([...draft.scenes.map((scene) => scene.text), BRAND.outro]);
+    const narration = buildNarration([...draft.scenes.map((scene) => scene.text), outroFor(draft.id)]);
     const result = await synthesizeVoice(narration.text);
     const key = mediaKeys.audio(draft.id);
     await getStorage().put(key, result.audio, "audio/mpeg");

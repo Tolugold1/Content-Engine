@@ -54,39 +54,53 @@ export const xTrends: SourceAdapter = {
 
 export const googleTrends: SourceAdapter = {
   key: "googleTrends",
-  name: "Google Trends NG",
+  name: "Google Trends",
   configured: () => true,
   async fetch() {
-    const xml = await fetchText(this.name, `https://trends.google.com/trending/rss?geo=${SOURCES.googleTrendsGeo}`);
-    return { items: parseGoogleTrends(xml) };
+    const results = await Promise.allSettled(
+      SOURCES.googleTrendsGeos.map(async (geo) =>
+        parseGoogleTrends(await fetchText(this.name, `https://trends.google.com/trending/rss?geo=${geo}`), geo),
+      ),
+    );
+    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+    if (items.length === 0 && results.some((result) => result.status === "rejected"))
+      throw new SourceError(this.name, "every country failed");
+    return { items };
   },
 };
 
 export const youtubePopular: SourceAdapter = {
   key: "youtube",
-  name: "YouTube most popular NG",
+  name: "YouTube most popular",
   configured: () => isConfigured("youtube"),
   async fetch() {
-    const params = new URLSearchParams({
-      part: "snippet,statistics",
-      chart: "mostPopular",
-      regionCode: SOURCES.youtubeRegion,
-      maxResults: "25",
-      key: env().YOUTUBE_API_KEY ?? "",
-    });
-    const body = await fetchJson<{
-      items?: Array<{ id: string; snippet?: { title?: string; channelTitle?: string }; statistics?: { viewCount?: string } }>;
-    }>(this.name, `https://www.googleapis.com/youtube/v3/videos?${params}`);
-    const items = (body.items ?? [])
-      .filter((video) => video.snippet?.title)
-      .map((video) => ({
-        source: this.name,
-        kind: "video" as const,
-        title: video.snippet!.title!,
-        url: `https://www.youtube.com/watch?v=${video.id}`,
-        ...(video.snippet?.channelTitle ? { summary: `Channel: ${video.snippet.channelTitle}` } : {}),
-        ...(video.statistics?.viewCount ? { volume: Number(video.statistics.viewCount) } : {}),
-      }));
+    const results = await Promise.allSettled(
+      SOURCES.youtubeRegions.map(async (region) => {
+        const params = new URLSearchParams({
+          part: "snippet,statistics",
+          chart: "mostPopular",
+          regionCode: region,
+          maxResults: "15",
+          key: env().YOUTUBE_API_KEY ?? "",
+        });
+        const body = await fetchJson<{
+          items?: Array<{ id: string; snippet?: { title?: string; channelTitle?: string }; statistics?: { viewCount?: string } }>;
+        }>(this.name, `https://www.googleapis.com/youtube/v3/videos?${params}`);
+        return (body.items ?? [])
+          .filter((video) => video.snippet?.title)
+          .map((video) => ({
+            source: `${this.name} ${region}`,
+            kind: "video" as const,
+            title: video.snippet!.title!,
+            url: `https://www.youtube.com/watch?v=${video.id}`,
+            ...(video.snippet?.channelTitle ? { summary: `Channel: ${video.snippet.channelTitle}` } : {}),
+            ...(video.statistics?.viewCount ? { volume: Number(video.statistics.viewCount) } : {}),
+          }));
+      }),
+    );
+    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+    if (items.length === 0 && results.some((result) => result.status === "rejected"))
+      throw new SourceError(this.name, "every country failed");
     return { items };
   },
 };
@@ -98,7 +112,7 @@ export const newsFeeds: SourceAdapter = {
   async fetch() {
     const since = new Date(Date.now() - 24 * 3_600_000);
     const results = await Promise.allSettled(SOURCES.feeds.map(async (url) => parseFeed(await fetchText(this.name, url), url, since)));
-    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value.slice(0, 25) : []));
+    const items = results.flatMap((result) => (result.status === "fulfilled" ? result.value.slice(0, 15) : []));
     const failed = results.filter((result) => result.status === "rejected").length;
     if (items.length === 0 && failed > 0) throw new SourceError(this.name, `all ${failed} feeds failed`);
     return { items };
