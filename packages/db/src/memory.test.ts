@@ -136,3 +136,16 @@ describe("activity jobs", () => {
     expect(await repo.listJobs(new Date(Date.now() + 60_000).toISOString())).toEqual([]);
   });
 });
+
+describe("MemoryRepository recently covered stories", () => {
+  it("gives a story whose only video failed one more try", async () => {
+    const repo = new MemoryRepository();
+    const since = "2000-01-01T00:00:00Z";
+    const drafts = await repo.listDrafts();
+    const failed = drafts.find((draft) => draft.status === "failed")!;
+    const ok = drafts.find((draft) => draft.status === "pending_review")!;
+    const titles = await repo.recentTrendTitles(since);
+    expect(titles).toContain(ok.trend.title);
+    expect(titles).not.toContain(failed.trend.title);
+  });
+});

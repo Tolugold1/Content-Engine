@@ -17,7 +17,7 @@ describe("pickPexelsClip", () => {
         video_files: [file(360, 640), file(720, 1280), file(1080, 1920), file(2160, 3840), file(1920, 1080)],
       },
     ]);
-    expect(picked).toEqual({ url: "https://v/1080x1920", credit: "Video: Ada / Pexels" });
+    expect(picked).toMatchObject({ url: "https://v/1080x1920", credit: "Video: Ada / Pexels" });
   });
 
   it("skips clips that are too short or too long, landscape only, or not mp4", () => {
@@ -44,7 +44,7 @@ describe("pickPixabayClip", () => {
   });
 
   it("takes the 1080p file, or the next size down when it is too big to download", () => {
-    expect(pickPixabayClip([{ duration: 10, user: "Sam", videos: sizes(9_000_000) }])).toEqual({
+    expect(pickPixabayClip([{ duration: 10, user: "Sam", videos: sizes(9_000_000) }])).toMatchObject({
       url: "https://p/large.mp4",
       credit: "Video: Sam / Pixabay",
     });

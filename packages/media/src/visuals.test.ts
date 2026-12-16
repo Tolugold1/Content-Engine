@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickWikimediaImages } from "./visuals";
+import { pickWikimediaImages, wikimediaPreview } from "./visuals";
 
 const page = (title: string, licence: string, width = 1200, mime = "image/jpeg", nonFree = false) => ({
   title,
@@ -49,5 +49,16 @@ describe("pickWikimediaImages", () => {
     expect(pickWikimediaImages(pages, "Joshua", 2)).toHaveLength(2);
     expect(pickWikimediaImages([page("File:Joshua n.jpg", "CC BY-ND 2.0")], "Joshua")).toEqual([]);
     expect(pickWikimediaImages([], "Joshua")).toEqual([]);
+  });
+});
+
+describe("wikimediaPreview", () => {
+  it("asks Commons for a small thumbnail to check before downloading the big one", () => {
+    expect(wikimediaPreview("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Burna_Boy.jpg/1080px-Burna_Boy.jpg")).toBe(
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Burna_Boy.jpg/400px-Burna_Boy.jpg",
+    );
+    expect(wikimediaPreview("https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg")).toBe(
+      "https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg",
+    );
   });
 });

@@ -121,8 +121,14 @@ export class SupabaseRepository implements Repository {
   }
 
   async recentTrendTitles(sinceIso: string): Promise<string[]> {
-    const rows = unwrap(await this.db.from("trends").select("title").gte("detected_at", sinceIso), "recentTrendTitles");
-    return rows.map((row) => String(row.title));
+    const rows = unwrap(
+      await this.db.from("trends").select("title, drafts(status)").gte("detected_at", sinceIso),
+      "recentTrendTitles",
+    ) as Array<{
+      title: string;
+      drafts: Array<{ status: string }> | null;
+    }>;
+    return rows.filter((row) => !onlyFailed(row.drafts ?? [])).map((row) => String(row.title));
   }
 
   async countDraftsSince(sinceIso: string): Promise<number> {
@@ -481,4 +487,9 @@ function toConnection(row: Record<string, unknown>): PlatformConnection {
     connectedAt: time("connected_at"),
     updatedAt: time("updated_at") ?? new Date().toISOString(),
   };
+}
+
+/** A story whose one video failed was never covered, so it gets one more try (not endless paid retries). */
+function onlyFailed(drafts: Array<{ status: string }>): boolean {
+  return drafts.length === 1 && drafts[0]!.status === "failed";
 }

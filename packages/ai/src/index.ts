@@ -6,3 +6,4 @@ export { extractEvidence, researchStory, RESEARCH_PROMPT_VERSION, type ResearchE
 export { formatDossier, labelEvidence, ScriptSchema, writeScript, WRITER_PROMPT_VERSION, type Dossier, type Script } from "./writer";
 export { checkClaims, JUDGE_PROMPT_VERSION, type ClaimCheck } from "./judge";
 export { readAnalyticsScreenshot, VISION_PROMPT_VERSION, type AnalyticsReading } from "./vision";
+export { chooseVisuals, rankFits, VISUAL_CHECK_PROMPT_VERSION, type CheckImage, type VisualBrief } from "./visual-check";

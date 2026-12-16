@@ -51,8 +51,9 @@ export function toNewDraft(input: {
       index,
       text: scene.text,
       visual: scene.visual,
-      ...(scene.imageQuery?.trim() ? { imageQuery: scene.imageQuery.trim() } : {}),
-      ...(scene.clipQuery?.trim() && !scene.imageQuery?.trim() ? { clipQuery: scene.clipQuery.trim() } : {}),
+      ...(scene.imageQuery?.trim() ? { imageQuery: scene.imageQuery.trim(), imageKind: scene.imageKind } : {}),
+      // Stock footage only for scenes without a named subject; a clip of strangers can't stand in for a real person.
+      ...(scene.clipQuery?.trim() && scene.imageKind === "generic" ? { clipQuery: scene.clipQuery.trim() } : {}),
       durationSec: Math.max(1, scene.durationSec),
     })),
     captions,

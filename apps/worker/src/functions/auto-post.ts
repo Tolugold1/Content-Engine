@@ -10,7 +10,12 @@ import { publishDraft, summariseOutcomes, type AutoPostOutcome } from "../pipeli
 async function platformsToPost(): Promise<AutoPostPlatform[]> {
   const { autoPost } = await activeCosts();
   if (!autoPost.enabled) return [];
-  const connected = new Set(await connectedPlatforms(repo()));
+  const connected = new Set(
+    await connectedPlatforms(repo()).catch((error: unknown) => {
+      console.warn("[auto-post] could not read connected accounts:", error);
+      return [];
+    }),
+  );
   return autoPost.platforms.filter((platform) => connected.has(platform));
 }
 
