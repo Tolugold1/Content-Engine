@@ -48,7 +48,7 @@ const script: Script = {
   title: "Derby tonight",
   hook: "Derby day!",
   tone: "hype",
-  scenes: [{ text: "Kickoff is at 6pm.", visual: "Scoreboard", imageQuery: "", clipQuery: "", durationSec: 4 }],
+  scenes: [{ text: "Kickoff is at 6pm.", visual: "Scoreboard", imageQuery: "", imageKind: "generic", clipQuery: "", durationSec: 4 }],
   captions: { tiktok: "a", instagram: "b", youtube: "c", x: "d", facebook: "e" },
   hashtags: ["#GoldenGist"],
   engagementQuestion: "Score?",
@@ -121,5 +121,24 @@ describe("research evidence extraction", () => {
     const result = extractEvidence(blocks);
     expect(result.evidence).toHaveLength(1);
     expect(result.evidence[0]).toMatchObject({ outlet: "punchng.com", snippet: "Kickoff at 6pm … at the stadium" });
+  });
+});
+
+describe("rankFits", () => {
+  it("keeps fitting, in-range images with a decent score, best first, once each", async () => {
+    const { rankFits } = await import("./visual-check");
+    expect(
+      rankFits(
+        [
+          { index: 0, fits: true, score: 6 },
+          { index: 1, fits: false, score: 9 },
+          { index: 2, fits: true, score: 9 },
+          { index: 2, fits: true, score: 8 },
+          { index: 7, fits: true, score: 10 },
+          { index: 3, fits: true, score: 3 },
+        ],
+        4,
+      ),
+    ).toEqual([2, 0]);
   });
 });

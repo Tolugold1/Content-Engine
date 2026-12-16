@@ -187,7 +187,9 @@ export function estimateMonthlyCost(costs: CostSettings, options: { xConfigured?
   const writer = callCost(models.writer, 7_000, 3_500);
   const judge = callCost(models.judge, 6_000, 4_000);
   const reactions = callCost(models.triage, 4_000, 1_000);
-  const perVideo = research + writer + judge + reactions + REVISION_RATE * (writer + judge);
+  // Picture check: ~5 scenes, each showing ~6 small previews (~300 tokens each) to the vision model.
+  const pictures = callCost(models.vision, 12_500, 1_500);
+  const perVideo = research + writer + judge + reactions + pictures + REVISION_RATE * (writer + judge);
   const triage = callCost(models.triage, 8_000, 2_000);
   const claude = videos * perVideo + scans * triage;
 

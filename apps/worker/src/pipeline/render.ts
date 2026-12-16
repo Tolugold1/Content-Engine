@@ -1,20 +1,12 @@
 import type { Draft } from "@content-engine/core";
 import { outroFor } from "@content-engine/core";
-import {
-  buildNarration,
-  findClip,
-  findVisuals,
-  getStorage,
-  mediaKeys,
-  rangeTimings,
-  synthesizeVoice,
-  wordsFromAlignment,
-} from "@content-engine/media";
+import { buildNarration, getStorage, mediaKeys, rangeTimings, synthesizeVoice, wordsFromAlignment } from "@content-engine/media";
 import { makeCancelSignal, renderStillFile, renderVideoFile } from "@content-engine/video";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { recordUsage, renderOptions, repo } from "../context";
+import { activeCosts, aiContext, recordUsage, renderOptions, repo } from "../context";
+import { gatherFootage } from "./footage";
 import { buildVideoProps } from "./draft";
 import { progress, type Step } from "./jobs";
 import { serveAssets } from "./local-assets";
@@ -40,42 +32,23 @@ export async function voiceAndRender(step: Step, draft: Draft, jobId: string): P
 
   await progress(step, jobId, "Finding footage and photos for each scene");
   const footage = await step.run("footage", async () => {
-    const photos: Array<{ scene: number; n: number; key: string; credit: string }> = [];
-    const clips: Array<{ scene: number; key: string; credit: string }> = [];
-    let wanted = 0;
-    for (const [index, scene] of draft.scenes.entries()) {
-      if (scene.upload) continue; // the owner's own footage wins over anything searched for
-      if (scene.clipQuery) {
-        wanted += 1;
-        const range = voice.scenes[index];
-        const clip = await findClip(scene.clipQuery, Math.ceil(range ? range.end - range.start : scene.durationSec));
-        if (clip) {
-          const key = mediaKeys.clip(draft.id, index);
-          await getStorage().put(key, clip.bytes, "video/mp4");
-          clips.push({ scene: index, key, credit: clip.credit });
-        }
-        continue;
-      }
-      if (!scene.imageQuery) continue;
-      // One photo per ~2.5 seconds of narration (at most 3), so the video keeps cutting.
-      const range = voice.scenes[index];
-      const seconds = range ? range.end - range.start : scene.durationSec;
-      const count = Math.min(3, Math.max(1, Math.round(seconds / 2.5)));
-      wanted += 1;
-      for (const [n, visual] of (await findVisuals(scene.imageQuery, count)).entries()) {
-        const key = mediaKeys.visual(draft.id, index, n);
-        await getStorage().put(key, visual.bytes, visual.contentType);
-        photos.push({ scene: index, n, key, credit: visual.credit });
-      }
-    }
-    const covered = new Set([...photos.map((photo) => photo.scene), ...clips.map((clip) => clip.scene)]).size;
+    const result = await gatherFootage(draft, {
+      ai: aiContext(trendId, await activeCosts()),
+      store: (key, bytes, contentType) => getStorage().put(key, bytes, contentType),
+      photoKey: (scene, n) => mediaKeys.visual(draft.id, scene, n),
+      clipKey: (scene) => mediaKeys.clip(draft.id, scene),
+      secondsFor: (scene) => {
+        const range = voice.scenes[scene];
+        return range ? range.end - range.start : (draft.scenes[scene]?.durationSec ?? 3);
+      },
+    });
     const uploads = draft.scenes.filter((scene) => scene.upload).length;
     await repo().addTimelineEvent(
       draft.id,
       "photos",
-      `${photos.length} photos and ${clips.length} clips for ${covered} of ${wanted} scenes${uploads ? `, plus your ${uploads} upload${uploads === 1 ? "" : "s"}` : ""}`,
+      `${result.note}${uploads ? `; plus your ${uploads} upload${uploads === 1 ? "" : "s"}` : ""}`,
     );
-    return { photos, clips };
+    return { photos: result.photos, clips: result.clips };
   });
 
   /**

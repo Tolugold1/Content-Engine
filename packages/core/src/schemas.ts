@@ -51,12 +51,18 @@ export const Claim = z.object({
 });
 export type Claim = z.infer<typeof Claim>;
 
+/** What a scene's picture must show. Stock photos and clips are only used for "generic" scenes. */
+export const ImageKind = z.enum(["person", "place", "event", "generic"]);
+export type ImageKind = z.infer<typeof ImageKind>;
+
 export const Scene = z.object({
   index: z.number().int(),
   text: z.string(),
   visual: z.string(),
   /** What to search for a real photo behind this scene, e.g. "Tyson Fury". Empty or absent: no photo. */
   imageQuery: z.string().optional(),
+  /** Whether the photo must show a specific person, place or event, or can be a generic scene. Absent on older drafts. */
+  imageKind: ImageKind.optional(),
   /** What generic stock footage to play behind this scene (a crowd, a stadium), for scenes not about one named person. */
   clipQuery: z.string().optional(),
   /** A photo or clip the owner uploaded for this scene; it replaces anything searched for. */

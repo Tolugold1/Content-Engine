@@ -158,18 +158,23 @@ step by step.
 
 ## Photos in videos
 
-The writer gives each scene an `imageQuery` (the person, team or place discussed). The worker's `photos` step finds one photo
-per ~2.5 seconds of narration (at most 3) so the video cuts between them. It looks each one up on Wikimedia Commons (a file
-must name the subject, so a search for a boxer cannot return a shirt logo) (open licences only: CC0, public domain, CC BY, CC BY-SA; non-commercial, no-derivatives and
-fair-use files are skipped) and then on Pexels if `PEXELS_API_KEY` is set, stores the picture in R2 under
-`drafts/<id>/visual-<n>.jpg`, and passes signed links to Remotion. Each photo gets a slow zoom, dark gradients so text
-stays readable, and its licence credit on screen. A scene with no photo found simply keeps the text layout. Rendering is
-split into `render-video` and `render-still` steps so a failure in one never repeats the other.
+The writer gives each scene an `imageQuery` (what that scene talks about, named the way Wikipedia names it) and an
+`imageKind`: `person`, `place`, `event` or `generic`. The worker's `footage` step (`apps/worker/src/pipeline/footage.ts`):
 
-Scenes that are not about one named person get a `clipQuery` instead (a crowd, a stadium, a street): the worker fetches a
-MP4 from Pexels (`PEXELS_API_KEY`, portrait) or Pixabay (`PIXABAY_API_KEY`), whichever has a key and a match, long enough to cover the scene and at most 25 MB and Remotion plays it
-muted behind the scene. Footage and photos are fetched once through the R2 client and served to the renderer from
-`127.0.0.1` (with byte-range support for video), so the renderer never downloads from the internet.
+1. Gathers up to six candidates. Named subjects (person, place, event) come only from Wikimedia Commons, where a file must
+   name the subject and carry an open licence (CC0, public domain, CC BY, CC BY-SA). Stock libraries (Pexels, Pixabay)
+   are searched only for `generic` scenes, because a stock photo can never show the real person.
+2. Shows small previews to the vision model in Settings (Haiku by default, about $0.01 a video) with the story, the
+   scene's words and the subject. Only pictures it says clearly fit are used, best first: one per ~2.5 seconds of
+   narration (at most 3), so the video cuts between them.
+3. Generic scenes with a `clipQuery` get stock footage the same way, checked by its preview frame.
+4. A scene with nothing that fits borrows a picture that fitted another scene of the same story. If the check itself is
+   down, only Wikimedia photos whose file name matched are used, never unchecked stock.
+
+Pictures are stored in R2 under `drafts/<id>/visual-<scene>-<n>.jpg` and clips under `drafts/<id>/clip-<scene>.mp4`.
+Footage and photos are fetched once through the R2 client and served to the renderer from `127.0.0.1` (with byte-range
+support for video), so the renderer never downloads from the internet. Each photo gets a slow zoom, dark gradients so text
+stays readable, and its licence credit on screen. The timeline notes how many pictures were checked and kept.
 
 **Your own footage.** On a draft waiting for review (or one that failed), the "Your own footage" panel uploads a JPEG,
 PNG, WebP or MP4 (up to 50 MB) per scene. The file goes to R2 under `drafts/<id>/upload-<scene>.<ext>` and is recorded on

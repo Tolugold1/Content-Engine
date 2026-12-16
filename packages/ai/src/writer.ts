@@ -1,8 +1,8 @@
-import { BRAND, Tone, type Evidence } from "@content-engine/core";
+import { BRAND, ImageKind, Tone, type Evidence } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const WRITER_PROMPT_VERSION = "writer-v7";
+export const WRITER_PROMPT_VERSION = "writer-v8";
 
 export const ScriptSchema = z.object({
   title: z.string().describe("Headline for the dashboard (max 70 characters)"),
@@ -15,12 +15,15 @@ export const ScriptSchema = z.object({
       imageQuery: z
         .string()
         .describe(
-          "2 to 4 words to search for a real photo shown behind this scene: the specific person, team, place or event being discussed (e.g. 'Tyson Fury', 'Anthony Joshua', 'Wembley Stadium', 'Eagles Super'). Use a different subject per scene when the story has several. Empty string for scenes that are only a poll, sources or reaction card.",
+          "What the photo behind this scene must show, written the way Wikipedia names it: the person ('Bola Tinubu', 'Burna Boy', 'Victor Osimhen'), the place or institution ('National Assembly of Nigeria', 'Ghana Parliament', 'Central Bank of Nigeria'), or the team ('Nigeria national football team'). It must be what THIS scene talks about. Empty string only for a poll or reaction card.",
         ),
+      imageKind: ImageKind.describe(
+        "person: a named person. place: a named place, building or institution. event: a named match, ceremony or disaster (search the people or place involved). generic: no named subject, any fitting photo will do (e.g. 'Lagos market', 'petrol pump').",
+      ),
       clipQuery: z
         .string()
         .describe(
-          "2 to 4 words to search for generic stock FOOTAGE behind this scene when it is not about one named person (e.g. 'boxing ring crowd', 'lagos traffic', 'football stadium night'). Empty string when the scene has an imageQuery or is a card.",
+          "Only for imageKind generic: 2 to 4 words for stock FOOTAGE that shows what the scene says (e.g. 'Lagos market crowd', 'petrol station queue', 'football stadium night'). Empty string otherwise.",
         ),
       durationSec: z.number().describe("Estimated seconds to say this scene"),
     }),
@@ -50,7 +53,9 @@ ${BRAND.voice.map((line) => `- ${line}`).join("\n")}
 
 Structure:
 - 4 to 6 scenes. Scene 1 is the hook: max 12 words, no greetings, no channel intro. The last scene asks the engagement question.
-- Every scene about a real person, team or place gets an imageQuery so the video shows real photos, not only text. Name the person, never a vague idea.
+- Pictures must tell the story: every scene gets an imageQuery for exactly what that scene talks about. When a scene names a person,
+  show that person; when it is about a law, a price or a decision, show the institution or place behind it, not a vague idea.
+  Spread the story's people and places across the scenes so the pictures change with what is being said.
 - Never say or write the creator's personal name. The channel is only ever "${BRAND.series}" or ${BRAND.handle}.
 - Do not write a sign-off or "follow us" line; a short one is added automatically.
 - Tone: comedy for light celebrity gist (playful, punchy), hype for football (fast, energetic), explainer for serious news (calm, neutral, no jokes).

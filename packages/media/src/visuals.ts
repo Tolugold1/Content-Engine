@@ -61,20 +61,33 @@ export function pickWikimediaImages(pages: CommonsPage[], query: string, limit =
   return picked;
 }
 
+/** A possible photo for a scene: a small preview to check it, and the full-size file to use if it fits. */
+export interface VisualCandidate {
+  previewUrl: string;
+  url: string;
+  credit: string;
+  source: Visual["source"];
+}
+
 async function download(url: string, headers: Record<string, string> = {}): Promise<{ bytes: Buffer; contentType: string }> {
   const response = await fetch(url, { headers: { "user-agent": USER_AGENT, ...headers }, signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`Image download ${response.status}`);
   return { bytes: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") ?? "image/jpeg" };
 }
 
-async function fromWikimedia(query: string, count: number): Promise<Visual[]> {
+/** Wikimedia thumbnails can be requested at any width by changing the size in their URL. */
+export function wikimediaPreview(thumbUrl: string, width = 400): string {
+  return thumbUrl.replace(/\/(\d+)px-([^/]+)$/, `/${width}px-$2`);
+}
+
+async function wikimediaCandidates(query: string, max: number): Promise<VisualCandidate[]> {
   const params = new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
     gsrnamespace: "6",
     gsrsearch: `${query} filetype:bitmap`,
-    gsrlimit: "20",
+    gsrlimit: "30",
     prop: "imageinfo",
     iiprop: "url|mime|size|extmetadata",
     iiurlwidth: "1080",
@@ -86,78 +99,86 @@ async function fromWikimedia(query: string, count: number): Promise<Visual[]> {
   if (!response.ok) return [];
   const body = (await response.json()) as { query?: { pages?: Record<string, CommonsPage & { index?: number }> } };
   const pages = Object.values(body.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-  const found: Visual[] = [];
-  for (const picked of pickWikimediaImages(pages, query, count)) {
-    try {
-      found.push({ ...(await download(picked.url)), credit: picked.credit, source: "wikimedia" });
-    } catch {
-      // skip a file that will not download
-    }
-  }
-  return found;
+  return pickWikimediaImages(pages, query, max).map((picked) => ({
+    previewUrl: wikimediaPreview(picked.url),
+    url: picked.url,
+    credit: picked.credit,
+    source: "wikimedia" as const,
+  }));
 }
 
-async function fromPexels(query: string, count: number): Promise<Visual[]> {
+async function pexelsCandidates(query: string, max: number): Promise<VisualCandidate[]> {
   const key = env().PEXELS_API_KEY;
   if (!key) return [];
   const response = await fetch(
-    `https://api.pexels.com/v1/search?${new URLSearchParams({ query, orientation: "portrait", per_page: String(Math.max(3, count)) })}`,
-    {
-      headers: { authorization: key },
-      signal: AbortSignal.timeout(15_000),
-    },
+    `https://api.pexels.com/v1/search?${new URLSearchParams({ query, orientation: "portrait", per_page: String(Math.max(3, max)) })}`,
+    { headers: { authorization: key }, signal: AbortSignal.timeout(15_000) },
   );
   if (!response.ok) return [];
-  const body = (await response.json()) as { photos?: Array<{ photographer: string; src: { large2x: string } }> };
-  const found: Visual[] = [];
-  for (const photo of (body.photos ?? []).slice(0, count)) {
-    try {
-      found.push({ ...(await download(photo.src.large2x)), credit: `Photo: ${photo.photographer} / Pexels`, source: "pexels" });
-    } catch {
-      // skip a photo that will not download
-    }
-  }
-  return found;
+  const body = (await response.json()) as { photos?: Array<{ photographer: string; src: { large2x: string; medium: string } }> };
+  return (body.photos ?? []).slice(0, max).map((photo) => ({
+    previewUrl: photo.src.medium,
+    url: photo.src.large2x,
+    credit: `Photo: ${photo.photographer} / Pexels`,
+    source: "pexels" as const,
+  }));
 }
 
-async function fromPixabay(query: string, count: number): Promise<Visual[]> {
+async function pixabayCandidates(query: string, max: number): Promise<VisualCandidate[]> {
   const key = env().PIXABAY_API_KEY;
   if (!key) return [];
   const response = await fetch(
-    `https://pixabay.com/api/?${new URLSearchParams({ key, q: query, image_type: "photo", orientation: "vertical", per_page: String(Math.max(3, count)), safesearch: "true" })}`,
+    `https://pixabay.com/api/?${new URLSearchParams({ key, q: query, image_type: "photo", orientation: "vertical", per_page: String(Math.max(3, max)), safesearch: "true" })}`,
     { signal: AbortSignal.timeout(15_000) },
   );
   if (!response.ok) return [];
-  const body = (await response.json()) as { hits?: Array<{ user?: string; largeImageURL: string }> };
-  const found: Visual[] = [];
-  for (const hit of (body.hits ?? []).slice(0, count)) {
-    try {
-      found.push({
-        ...(await download(hit.largeImageURL)),
-        credit: `Photo: ${hit.user ?? "Pixabay contributor"} / Pixabay`,
-        source: "pixabay",
-      });
-    } catch {
-      // skip a photo that will not download
-    }
-  }
-  return found;
+  const body = (await response.json()) as { hits?: Array<{ user?: string; largeImageURL: string; webformatURL: string }> };
+  return (body.hits ?? []).slice(0, max).map((hit) => ({
+    previewUrl: hit.webformatURL,
+    url: hit.largeImageURL,
+    credit: `Photo: ${hit.user ?? "Pixabay contributor"} / Pixabay`,
+    source: "pixabay" as const,
+  }));
 }
 
 /**
- * Finds up to `count` different photos for a scene so the video can cut between them: Wikimedia Commons
- * first (real people and places), then Pexels and Pixabay stock if keys are set. Returns fewer, or none, rather than
- * throwing, so a missing photo never stops a video.
+ * Possible photos for a scene, best sources first. Stock libraries (Pexels, Pixabay) are only searched when
+ * `allowStock` is set: they never have the real person or place, so for a named subject they would show a stranger.
+ * Never throws; a failed source is skipped.
  */
-export async function findVisuals(query: string, count = 1): Promise<Visual[]> {
-  const found: Visual[] = [];
-  for (const source of [fromWikimedia, fromPexels, fromPixabay]) {
-    if (found.length >= count) break;
+export async function findVisualCandidates(
+  query: string,
+  options: { max?: number; allowStock?: boolean } = {},
+): Promise<VisualCandidate[]> {
+  const max = options.max ?? 6;
+  const sources = options.allowStock ? [wikimediaCandidates, pexelsCandidates, pixabayCandidates] : [wikimediaCandidates];
+  const found: VisualCandidate[] = [];
+  for (const source of sources) {
+    if (found.length >= max) break;
     try {
-      found.push(...(await source(query, count - found.length)));
+      found.push(...(await source(query, max - found.length)));
     } catch {
       // try the next source
     }
   }
-  return found.slice(0, count);
+  return found.slice(0, max);
+}
+
+/** Downloads a small preview for checking; null if it fails or is too big to send for a check. */
+export async function downloadPreview(url: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+  try {
+    const file = await download(url);
+    return file.bytes.length > 3_500_000 ? null : file;
+  } catch {
+    return null;
+  }
+}
+
+/** Downloads the full-size photo of a candidate that passed the check. */
+export async function downloadVisual(candidate: VisualCandidate): Promise<Visual | null> {
+  try {
+    return { ...(await download(candidate.url)), credit: candidate.credit, source: candidate.source };
+  } catch {
+    return null;
+  }
 }
