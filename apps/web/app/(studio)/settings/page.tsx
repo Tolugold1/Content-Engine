@@ -17,7 +17,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
   const params = await searchParams;
   const view = await getSettings();
   const features = featureStatus();
-  const statuses = await connectionStatuses(connectionStore());
+  // A missing table (migration not run yet) or a database hiccup must not take the whole Settings page down.
+  let connectionsError: string | null = null;
+  const statuses = await connectionStatuses(connectionStore()).catch((error: unknown) => {
+    console.error("[settings] connected accounts unavailable:", error);
+    connectionsError =
+      "Connected accounts can't load yet. In Supabase → SQL Editor, run supabase/migrations/20261215000000_platform_connections.sql, then reload.";
+    return [];
+  });
   const connections = statuses.map((status) => ({ ...status, redirectUri: redirectUri(appUrl(), status.platform) }));
   const isConnected = (platform: string) => statuses.some((status) => status.platform === platform && status.connected);
 
@@ -37,7 +44,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
         )}
       </header>
 
-      <ConnectedAccounts connections={connections} banner={{ connected: first(params.connected), error: first(params.connectError) }} />
+      <ConnectedAccounts
+        connections={connections}
+        banner={{ connected: first(params.connected), error: connectionsError ?? first(params.connectError) }}
+      />
 
       <SettingsForm
         initial={view}
