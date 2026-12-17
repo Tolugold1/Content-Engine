@@ -2,7 +2,7 @@ import type { ImageKind } from "@content-engine/core";
 import { z } from "zod";
 import { modelsFor, runStructured, type AiContext } from "./run";
 
-export const VISUAL_CHECK_PROMPT_VERSION = "visual-check-v1";
+export const VISUAL_CHECK_PROMPT_VERSION = "visual-check-v2";
 
 const CheckSchema = z.object({
   images: z.array(
@@ -15,16 +15,20 @@ const CheckSchema = z.object({
   ),
 });
 
-const SYSTEM = `You pick pictures for one scene of a short news video. You see numbered candidate images.
-Mark an image fits=true only if a viewer would see it as clearly about what this scene says:
-- person: it shows that person (a portrait, or them at work or an event). A different person, a crowd without them,
-  a poster, a logo, a book cover or a document is not a fit. If you can't tell it is them, it does not fit.
-- place: it shows that place or building recognisably.
-- event: it shows the people, place or kind of moment involved (a match for a match, a courtroom for a ruling).
-- generic: it matches the scene's topic and mood (a busy market for prices, a stadium crowd for football).
-Always reject: images that would mislead about the story (a protest photo for a celebration, a different country's
-flag or team), heavy text or watermarks, charts and maps unless the scene is about them, anything sexual, gory or
-mocking. Score the fitting ones by how well they tell this scene at a glance. Be strict: no picture beats a wrong one.`;
+const SYSTEM = `You pick pictures for one scene of a short news video. You see numbered candidate images, each with a label
+saying what its file says it shows.
+Never try to recognise anyone from their face. For who is pictured, trust the label: if the label names the person, treat the
+photo as that person. Your job is to judge what the picture is, not who.
+Mark fits=true when the picture would work behind this scene:
+- person: a photo of a person or people (a portrait, a speech, a match, an event) whose label names the subject.
+  Not a logo, signature, document, book cover, poster, building, map or cartoon.
+- place: a photo of a place, building or institution that matches the label.
+- event: the people, place or kind of moment involved (a match for a match, a parliament for a vote).
+- generic: matches the scene's topic and mood (a busy market for prices, a stadium crowd for football).
+Reject only real problems: the wrong kind of picture (above), a label about something else, images that would mislead
+about the story (a protest photo for a celebration, another country's flag or team), heavy text or watermarks,
+anything sexual, gory or mocking. Old photos and photos from a different event are fine for a person.
+Score the fitting ones 1 to 10 by how well they tell this scene at a glance.`;
 
 export interface VisualBrief {
   story: string;
@@ -33,7 +37,7 @@ export interface VisualBrief {
   kind: ImageKind;
 }
 
-export type CheckImage = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" };
+export type CheckImage = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp"; label?: string };
 
 /**
  * Looks at candidate pictures for a scene and returns the indexes of the ones that fit, best first.
@@ -43,7 +47,7 @@ export async function chooseVisuals(ctx: AiContext, brief: VisualBrief, images: 
   if (images.length === 0) return [];
   const content = [
     ...images.flatMap((image, index) => [
-      { type: "text" as const, text: `Image ${index}:` },
+      { type: "text" as const, text: `Image ${index}. Label: ${image.label?.trim() || "(none)"}` },
       { type: "image" as const, source: { type: "base64" as const, media_type: image.mediaType, data: image.base64 } },
     ]),
     {
@@ -68,7 +72,7 @@ export async function chooseVisuals(ctx: AiContext, brief: VisualBrief, images: 
 export function rankFits(verdicts: Array<{ index: number; fits: boolean; score: number }>, count: number): number[] {
   const seen = new Set<number>();
   return verdicts
-    .filter((item) => item.fits && item.index >= 0 && item.index < count && item.score >= 5)
+    .filter((item) => item.fits && item.index >= 0 && item.index < count && item.score >= 4)
     .sort((a, b) => b.score - a.score)
     .map((item) => item.index)
     .filter((index) => !seen.has(index) && seen.add(index));

@@ -32,6 +32,7 @@ const candidate = (name: string, source: "wikimedia" | "pexels" = "wikimedia") =
   url: `https://img/${name}`,
   credit: name,
   source,
+  label: `${name} photo`,
 });
 
 describe("gatherFootage", () => {
@@ -45,8 +46,10 @@ describe("gatherFootage", () => {
 
     const footage = await gatherFootage(draft, d);
 
-    expect(findPhotos).toHaveBeenCalledWith("Bola Tinubu", { max: 6, allowStock: false });
+    expect(findPhotos).toHaveBeenCalledWith("Bola Tinubu", { max: 4, allowStock: false });
     expect(choose.mock.calls[0]![1]).toMatchObject({ sceneText: "Tinubu signs the bill.", subject: "Bola Tinubu", kind: "person" });
+    // The file's own label tells the checker who is pictured; it never has to recognise a face.
+    expect(choose.mock.calls[0]![2].map((image) => image.label)).toEqual(["crowd photo", "tinubu-1 photo", "tinubu-2 photo"]);
     expect(footage.photos.map((photo) => photo.credit)).toEqual(["tinubu-2", "tinubu-1"]);
     expect(footage.note).toContain("2 of 3 pictures checked fit");
   });
@@ -109,5 +112,36 @@ describe("gatherFootage", () => {
   it("treats older drafts' scenes by their queries", () => {
     expect(kindOf({ index: 0, text: "", visual: "", clipQuery: "crowd", durationSec: 1 })).toBe("generic");
     expect(kindOf({ index: 0, text: "", visual: "", imageQuery: "Davido", durationSec: 1 })).toBe("person");
+  });
+
+  it("plays a background clip for the topic when no picture fits any scene, so a video is never empty", async () => {
+    const findClips = vi.fn(async () => [{ url: "https://v/stadium", credit: "stadium", previewUrl: "https://v/stadium.jpg" }]);
+    const d = deps({ findPhotos: async () => [candidate("logo")], choose: async () => [], findClips });
+    const draft = draftWith([
+      {
+        index: 0,
+        text: "Osimhen scores again.",
+        visual: "Kinetic title",
+        imageQuery: "Victor Osimhen",
+        imageKind: "person",
+        durationSec: 3,
+      },
+      {
+        index: 1,
+        text: "Fans are going wild.",
+        visual: "Reaction card",
+        imageQuery: "Victor Osimhen",
+        imageKind: "person",
+        durationSec: 3,
+      },
+    ]);
+    const footage = await gatherFootage({ ...draft, category: "football" }, d);
+    expect(findClips).toHaveBeenCalledWith("football stadium crowd", 5, 4);
+    expect(footage.photos).toEqual([]);
+    expect(footage.clips).toEqual([
+      { scene: 0, key: "c-0", credit: "stadium" },
+      { scene: 1, key: "c-0", credit: "stadium" },
+    ]);
+    expect(footage.note).toContain("background clip");
   });
 });

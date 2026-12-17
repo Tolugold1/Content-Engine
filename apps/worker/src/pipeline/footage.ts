@@ -46,6 +46,14 @@ export interface FootageDeps {
 
 const CHECKABLE = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+/** Background footage by topic, used only when no picture fitted any scene. */
+const TOPIC_FOOTAGE: Record<string, string> = {
+  celebrity: "red carpet lights",
+  football: "football stadium crowd",
+  news: "city street people",
+  culture: "concert crowd lights",
+};
+
 /** Older drafts have no imageKind: a clip query meant a generic scene, a photo query a named subject. */
 export function kindOf(scene: Scene): ImageKind {
   return scene.imageKind ?? (scene.clipQuery ? "generic" : "person");
@@ -64,6 +72,8 @@ export async function gatherFootage(draft: Draft, deps: FootageDeps): Promise<Fo
   const getPhoto = deps.getPhoto ?? downloadVisual;
   const getClip = deps.getClip ?? downloadClip;
 
+  // Previews already downloaded, by URL. A Wikimedia candidate is checked at full size, so its preview is the photo.
+  const previews = new Map<string, { bytes: Buffer; contentType: string }>();
   const photos: FootagePhoto[] = [];
   const clips: FootageClip[] = [];
   let checked = 0;
@@ -71,18 +81,26 @@ export async function gatherFootage(draft: Draft, deps: FootageDeps): Promise<Fo
   const wanted = draft.scenes.filter((scene) => !scene.upload && (scene.imageQuery || scene.clipQuery));
 
   /** Shows the candidates' previews to the vision model; returns the fitting ones, best first. */
-  async function pick<T extends { previewUrl: string | null }>(scene: Scene, subject: string, candidates: T[]): Promise<T[]> {
+  async function pick<T extends { previewUrl: string | null; label?: string; credit: string }>(
+    scene: Pick<Scene, "text" | "imageKind" | "clipQuery">,
+    subject: string,
+    candidates: T[],
+  ): Promise<T[]> {
     const shown: Array<{ candidate: T; image: CheckImage }> = [];
     for (const candidate of candidates) {
       if (!candidate.previewUrl) continue;
       const file = await preview(candidate.previewUrl);
+      if (file) previews.set(candidate.previewUrl, file);
       const type = file?.contentType.split(";")[0]?.trim() ?? "";
       if (!file || !CHECKABLE.has(type)) continue;
-      shown.push({ candidate, image: { base64: file.bytes.toString("base64"), mediaType: type as CheckImage["mediaType"] } });
+      shown.push({
+        candidate,
+        image: { base64: file.bytes.toString("base64"), mediaType: type as CheckImage["mediaType"], label: candidate.label ?? "" },
+      });
     }
     if (shown.length === 0) return [];
     checked += shown.length;
-    const brief = { story: `${draft.title}. ${draft.hook}`, sceneText: scene.text, subject, kind: kindOf(scene) };
+    const brief = { story: `${draft.title}. ${draft.hook}`, sceneText: scene.text, subject, kind: kindOf(scene as Scene) };
     try {
       const order = await choose(
         deps.ai,
@@ -121,11 +139,12 @@ export async function gatherFootage(draft: Draft, deps: FootageDeps): Promise<Fo
     if (!scene.imageQuery) continue;
     // One photo per ~2.5 seconds of narration (at most 3), so the video keeps cutting.
     const count = Math.min(3, Math.max(1, Math.round(seconds / 2.5)));
-    const candidates = await findPhotos(scene.imageQuery, { max: 6, allowStock: kind === "generic" });
+    const candidates = await findPhotos(scene.imageQuery, { max: 4, allowStock: kind === "generic" });
     let n = 0;
     for (const candidate of await pick(scene, scene.imageQuery, candidates)) {
       if (n >= count) break;
-      const photo = await getPhoto(candidate);
+      const ready = candidate.previewUrl === candidate.url ? previews.get(candidate.url) : undefined;
+      const photo = ready ? { ...ready, credit: candidate.credit, source: candidate.source } : await getPhoto(candidate);
       if (!photo) continue;
       const key = deps.photoKey(index, n);
       await deps.store(key, photo.bytes, photo.contentType);
@@ -147,10 +166,30 @@ export async function gatherFootage(draft: Draft, deps: FootageDeps): Promise<Fo
     }
   }
 
+  // Nothing fitted anywhere: play one background clip for the story's topic rather than an empty video.
+  let background = 0;
+  const bare = draft.scenes.filter((scene) => !scene.upload && !covered().has(scene.index));
+  if (photos.length === 0 && clips.length === 0 && bare.length > 0) {
+    const query = draft.scenes.find((scene) => scene.clipQuery)?.clipQuery ?? TOPIC_FOOTAGE[draft.category] ?? TOPIC_FOOTAGE.news!;
+    const seconds = Math.max(...bare.map((scene) => deps.secondsFor(scene.index)), 3);
+    const candidates = await findClips(query, Math.ceil(seconds), 4);
+    const checkedClips = await pick({ text: draft.hook, imageKind: "generic" }, query, candidates);
+    for (const candidate of [...checkedClips, ...candidates.filter((item) => !checkedClips.includes(item))]) {
+      const clip = await getClip(candidate);
+      if (!clip) continue;
+      const key = deps.clipKey(bare[0]!.index);
+      await deps.store(key, clip.bytes, "video/mp4");
+      for (const scene of bare) clips.push({ scene: scene.index, key, credit: clip.credit });
+      background = bare.length;
+      break;
+    }
+  }
+
   const note = [
     checked > 0 ? `${fitted} of ${checked} pictures checked fit their scene` : "No pictures to check",
-    `${photos.length - borrowed} photos and ${clips.length} clips for ${covered().size} of ${wanted.length} scenes`,
+    `${photos.length - borrowed} photos and ${clips.length - background} clips for ${covered().size} of ${wanted.length} scenes`,
     borrowed ? `${borrowed} reused from the same story` : "",
+    background ? `no picture fitted, so a background clip plays behind ${background} scenes` : "",
   ]
     .filter(Boolean)
     .join("; ");
