@@ -161,15 +161,19 @@ step by step.
 The writer gives each scene an `imageQuery` (what that scene talks about, named the way Wikipedia names it) and an
 `imageKind`: `person`, `place`, `event` or `generic`. The worker's `footage` step (`apps/worker/src/pipeline/footage.ts`):
 
-1. Gathers up to six candidates. Named subjects (person, place, event) come only from Wikimedia Commons, where a file must
-   name the subject and carry an open licence (CC0, public domain, CC BY, CC BY-SA). Stock libraries (Pexels, Pixabay)
-   are searched only for `generic` scenes, because a stock photo can never show the real person.
-2. Shows small previews to the vision model in Settings (Haiku by default, about $0.01 a video) with the story, the
-   scene's words and the subject. Only pictures it says clearly fit are used, best first: one per ~2.5 seconds of
-   narration (at most 3), so the video cuts between them.
+1. Gathers up to four candidates. Named subjects (person, place, event) come only from Wikimedia: first the main photo
+   of the subject's Wikipedia article (a direct lookup, so it works when Commons search is busy), then a Commons search
+   where a file must name the subject. Only open licences (CC0, public domain, CC BY, CC BY-SA). Stock libraries (Pexels,
+   Pixabay) are searched only for `generic` scenes, because a stock photo can never show the real person. Commons
+   rate-limits hard, so requests go one at a time, retry patiently when told to slow down, and each file is downloaded once.
+2. Shows the candidates to the vision model in Settings (Haiku by default) with each file's own label, the story and the
+   scene's words. The model never identifies faces; it trusts the label for who is pictured and judges whether the picture
+   is the right kind (a photo of the person, not a logo or document) and fits the scene. Fitting ones are used best first:
+   one per ~2.5 seconds of narration (at most 3), so the video cuts between them.
 3. Generic scenes with a `clipQuery` get stock footage the same way, checked by its preview frame.
-4. A scene with nothing that fits borrows a picture that fitted another scene of the same story. If the check itself is
-   down, only Wikimedia photos whose file name matched are used, never unchecked stock.
+4. A scene with nothing that fits borrows a picture that fitted another scene of the same story. If no scene has anything,
+   one background clip for the story's topic plays behind them, so a video is never empty. If the check itself is down,
+   only Wikimedia photos are used, never unchecked stock.
 
 Pictures are stored in R2 under `drafts/<id>/visual-<scene>-<n>.jpg` and clips under `drafts/<id>/clip-<scene>.mp4`.
 Footage and photos are fetched once through the R2 client and served to the renderer from `127.0.0.1` (with byte-range

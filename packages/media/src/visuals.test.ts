@@ -32,7 +32,11 @@ describe("pickWikimediaImages", () => {
       "Tyson Fury",
     );
     expect(picked).toEqual([
-      { url: "https://upload.wikimedia.org/thumb/File:Tyson Fury e.jpg", credit: "Photo: Jane Doe / Wikimedia Commons (CC BY-SA 4.0)" },
+      {
+        url: "https://upload.wikimedia.org/thumb/File:Tyson Fury e.jpg",
+        credit: "Photo: Jane Doe / Wikimedia Commons (CC BY-SA 4.0)",
+        label: "Tyson Fury e.",
+      },
     ]);
   });
 
@@ -55,10 +59,21 @@ describe("pickWikimediaImages", () => {
 describe("wikimediaPreview", () => {
   it("asks Commons for a small thumbnail to check before downloading the big one", () => {
     expect(wikimediaPreview("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Burna_Boy.jpg/1080px-Burna_Boy.jpg")).toBe(
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Burna_Boy.jpg/400px-Burna_Boy.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Burna_Boy.jpg/500px-Burna_Boy.jpg",
     );
     expect(wikimediaPreview("https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg")).toBe(
       "https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg",
     );
+  });
+});
+
+describe("isThrottled", () => {
+  it("spots Wikimedia asking us to slow down, including busy-search errors sent with HTTP 200", async () => {
+    const { isThrottled } = await import("./visuals");
+    expect(isThrottled(429, "")).toBe(true);
+    expect(isThrottled(200, "You are making too many requests to the API.")).toBe(true);
+    expect(isThrottled(200, '{"error":{"code":"cirrussearch-too-busy-error"}}')).toBe(true);
+    expect(isThrottled(200, '{"query":{"pages":{}}}')).toBe(false);
+    expect(isThrottled(404, "not found")).toBe(false);
   });
 });
